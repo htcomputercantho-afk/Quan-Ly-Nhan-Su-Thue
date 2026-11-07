@@ -1,3 +1,4 @@
+using TaxPersonnelManagement.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,6 +28,15 @@ namespace TaxPersonnelManagement.Views
             // The localization fix is now handled via Attached Property in XAML:
             // Helpers:DatePickerHelper.FixCalendarLocale="True"
             LoadData();
+            ApplyPermissions();
+            this.Loaded += (s, e) => ApplyPermissions();
+        }
+
+        private void ApplyPermissions()
+        {
+            bool canExport = PermissionService.HasPermission(PermissionRegistry.PositionDuration_Export);
+            if (btnExport != null)
+                btnExport.Visibility = canExport ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void dpCalculationDate_SelectedDateChanged(object sender, SelectionChangedEventArgs e)
@@ -334,6 +344,8 @@ namespace TaxPersonnelManagement.Views
 
         private void btnExport_Click(object sender, RoutedEventArgs e)
         {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.PositionDuration_Export, "Xuất báo cáo thời gian công tác ra file Excel")) return;
+
             try
             {
                 var data = _filteredList;

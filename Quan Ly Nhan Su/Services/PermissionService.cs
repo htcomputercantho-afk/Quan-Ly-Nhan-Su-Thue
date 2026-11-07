@@ -123,18 +123,25 @@ namespace TaxPersonnelManagement.Services
                     perms.Add(PermissionRegistry.Menu_Statistics);
                     perms.Add(PermissionRegistry.Statistics_Export);
                     perms.Add(PermissionRegistry.Menu_Personnel);
-                    perms.Add(PermissionRegistry.Personnel_ImportExport);
+                    perms.Add(PermissionRegistry.Personnel_Export);
                     perms.Add(PermissionRegistry.Menu_Salary);
                     perms.Add(PermissionRegistry.Salary_Export);
                     perms.Add(PermissionRegistry.Menu_AnnualIncome);
                     perms.Add(PermissionRegistry.Income_Export);
                     perms.Add(PermissionRegistry.Menu_LeaveDetail);
+                    perms.Add(PermissionRegistry.Leave_Export);
                     perms.Add(PermissionRegistry.Menu_PositionDuration);
+                    perms.Add(PermissionRegistry.PositionDuration_Export);
                     perms.Add(PermissionRegistry.Menu_EmulationReward);
+                    perms.Add(PermissionRegistry.EmulationReward_Export);
                     perms.Add(PermissionRegistry.Menu_Evaluation);
+                    perms.Add(PermissionRegistry.Evaluation_Export);
                     perms.Add(PermissionRegistry.Menu_Training);
+                    perms.Add(PermissionRegistry.Training_Export);
                     perms.Add(PermissionRegistry.Menu_Planning);
+                    perms.Add(PermissionRegistry.Planning_Export);
                     perms.Add(PermissionRegistry.Menu_Rotation);
+                    perms.Add(PermissionRegistry.Rotation_Export);
                     perms.Add(PermissionRegistry.Menu_DutyAssignment);
                 }
                 else
@@ -176,9 +183,33 @@ namespace TaxPersonnelManagement.Services
 
             if (_cachedCurrentUserPermissions.Contains(permissionCode)) return true;
 
-            // Tương thích ngược: Nếu kiểm tra quyền Xuất Excel mà vai trò đã có quyền Quản lý/Chỉnh sửa trước đó thì vẫn cấp phép
+            // Tương thích ngược: Nếu vai trò đã lưu từ phiên bản cũ chứa mã quyền gộp thì vẫn tự động ánh xạ
+            if (permissionCode == PermissionRegistry.Personnel_Import && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Personnel_ImportExport))
+                return true;
+            if (permissionCode == PermissionRegistry.Personnel_Export && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Personnel_ImportExport))
+                return true;
+            if (permissionCode == PermissionRegistry.Personnel_Add && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Personnel_AddEdit))
+                return true;
+            if (permissionCode == PermissionRegistry.Personnel_Edit && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Personnel_AddEdit))
+                return true;
+
+            if (permissionCode == PermissionRegistry.Income_Import && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Income_Edit))
+                return true;
+            if (permissionCode == PermissionRegistry.Income_Clear && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Income_Edit))
+                return true;
+
+            if (permissionCode == PermissionRegistry.Evaluation_Import && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Evaluation_Manage))
+                return true;
             if (permissionCode == PermissionRegistry.Evaluation_Export && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Evaluation_Manage))
                 return true;
+
+            if (permissionCode == PermissionRegistry.Leave_Export && (_cachedCurrentUserPermissions.Contains(PermissionRegistry.Leave_Manage) || _cachedCurrentUserPermissions.Contains(PermissionRegistry.Menu_LeaveDetail)))
+                return true;
+            if (permissionCode == PermissionRegistry.PositionDuration_Export && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Menu_PositionDuration))
+                return true;
+            if (permissionCode == PermissionRegistry.EmulationReward_Export && (_cachedCurrentUserPermissions.Contains(PermissionRegistry.EmulationReward_Manage) || _cachedCurrentUserPermissions.Contains(PermissionRegistry.Menu_EmulationReward)))
+                return true;
+
             if (permissionCode == PermissionRegistry.Planning_Export && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Planning_Manage))
                 return true;
             if (permissionCode == PermissionRegistry.Rotation_Export && _cachedCurrentUserPermissions.Contains(PermissionRegistry.Rotation_Manage))

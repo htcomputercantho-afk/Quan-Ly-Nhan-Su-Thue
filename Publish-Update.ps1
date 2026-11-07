@@ -29,6 +29,8 @@ Remove-Item -Recurse -Force Build_Result_Local, Build_Result_Final, publish_loca
 Write-Host "1. Cap nhat phien ban trong .csproj..."
 $csprojContent = Get-Content $csprojPath -Raw
 $csprojContent = $csprojContent -replace '<Version>.*?</Version>', "<Version>$NewVersion</Version>"
+$csprojContent = $csprojContent -replace '<AssemblyVersion>.*?</AssemblyVersion>', "<AssemblyVersion>$NewVersion</AssemblyVersion>"
+$csprojContent = $csprojContent -replace '<FileVersion>.*?</FileVersion>', "<FileVersion>$NewVersion</FileVersion>"
 Set-Content -Path $csprojPath -Value $csprojContent -Encoding UTF8
 
 # 1.5. Chuan bi Changelog

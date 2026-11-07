@@ -70,10 +70,11 @@ namespace TaxPersonnelManagement.Views
         private void ApplyPermissions()
         {
             bool canManage = PermissionService.HasPermission(PermissionRegistry.Evaluation_Manage);
+            bool canImport = PermissionService.HasPermission(PermissionRegistry.Evaluation_Import);
             bool canExport = PermissionService.HasPermission(PermissionRegistry.Evaluation_Export);
 
             if (btnImport != null)
-                btnImport.Visibility = canManage ? Visibility.Visible : Visibility.Collapsed;
+                btnImport.Visibility = canImport ? Visibility.Visible : Visibility.Collapsed;
             if (btnBulkDecision != null)
                 btnBulkDecision.Visibility = canManage ? Visibility.Visible : Visibility.Collapsed;
             if (btnExport != null)
@@ -972,7 +973,7 @@ namespace TaxPersonnelManagement.Views
 
         private async void btnImport_Click(object sender, RoutedEventArgs e)
         {
-            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Evaluation_Manage, "Nhập danh sách xếp loại từ file Excel")) return;
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Evaluation_Import, "Nhập danh sách xếp loại từ file Excel")) return;
 
             var dlg = new OpenFileDialog();
             dlg.DefaultExt = ".xlsx";

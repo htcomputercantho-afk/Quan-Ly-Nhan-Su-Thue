@@ -159,10 +159,14 @@ namespace TaxPersonnelManagement.Views
                 success.ShowDialog();
 
                 // Khởi động lại ứng dụng
-                var exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
+                var exePath = Environment.ProcessPath ?? System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
                 if (!string.IsNullOrEmpty(exePath))
                 {
-                    System.Diagnostics.Process.Start(exePath);
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = exePath,
+                        UseShellExecute = true
+                    });
                 }
                 Application.Current.Shutdown();
             }
@@ -341,9 +345,15 @@ namespace TaxPersonnelManagement.Views
 
                     if (!isUpload)
                     {
-                        var exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
+                        var exePath = Environment.ProcessPath ?? System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
                         if (!string.IsNullOrEmpty(exePath))
-                            System.Diagnostics.Process.Start(exePath);
+                        {
+                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = exePath,
+                                UseShellExecute = true
+                            });
+                        }
                         Application.Current.Shutdown();
                     }
                 }

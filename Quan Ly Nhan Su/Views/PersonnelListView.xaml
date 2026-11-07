@@ -579,14 +579,14 @@
                                         </Button>
                                         <!-- Sửa -->
                                         <Button Tag="{Binding Id}" Click="btnEdit_Click"
-                                                Loaded="AdminOnly_Loaded"
+                                                Loaded="EditOnly_Loaded"
                                                 Style="{StaticResource ActionBtnView}"
                                                 ToolTip="Chỉnh sửa">
                                             <materialDesign:PackIcon Kind="Pencil" Width="18" Height="18" Foreground="#3949AB"/>
                                         </Button>
                                         <!-- Xóa -->
                                         <Button Tag="{Binding Id}" Click="btnDelete_Click"
-                                                Loaded="AdminOnly_Loaded"
+                                                Loaded="DeleteOnly_Loaded"
                                                 Style="{StaticResource ActionBtnView}"
                                                 ToolTip="Xóa">
                                             <materialDesign:PackIcon Kind="Delete" Width="18" Height="18" Foreground="#E53935"/>
@@ -616,7 +616,7 @@
                                                 </MenuItem>
                                                 <MenuItem Tag="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                           Click="btnEdit_Click"
-                                                          Loaded="AdminOnly_Loaded"
+                                                          Loaded="EditOnly_Loaded"
                                                           Style="{StaticResource ActionMenuItemStyle}">
                                                     <MenuItem.Icon>
                                                         <materialDesign:PackIcon Kind="Pencil" Foreground="#3949AB" Width="17" Height="17"/>
@@ -628,7 +628,7 @@
                                                 <Separator Style="{StaticResource ActionSeparatorStyle}"/>
                                                 <MenuItem Tag="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                           Click="btnDelete_Click"
-                                                          Loaded="AdminOnly_Loaded"
+                                                          Loaded="DeleteOnly_Loaded"
                                                           Style="{StaticResource ActionMenuItemStyle}">
                                                     <MenuItem.Icon>
                                                         <materialDesign:PackIcon Kind="Delete" Foreground="#E53935" Width="17" Height="17"/>

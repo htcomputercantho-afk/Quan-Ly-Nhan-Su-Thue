@@ -36,11 +36,13 @@ namespace TaxPersonnelManagement.Views
         private void ApplyAuthorization()
         {
             bool canEdit = PermissionService.HasPermission(PermissionRegistry.Income_Edit);
+            bool canImport = PermissionService.HasPermission(PermissionRegistry.Income_Import);
+            bool canClear = PermissionService.HasPermission(PermissionRegistry.Income_Clear);
             bool canExport = PermissionService.HasPermission(PermissionRegistry.Income_Export);
 
-            btnBulkAdd.Visibility = canEdit ? Visibility.Visible : Visibility.Collapsed;
+            btnBulkAdd.Visibility = canImport ? Visibility.Visible : Visibility.Collapsed;
             btnSave.Visibility = canEdit ? Visibility.Visible : Visibility.Collapsed;
-            btnClearData.Visibility = canEdit ? Visibility.Visible : Visibility.Collapsed;
+            btnClearData.Visibility = canClear ? Visibility.Visible : Visibility.Collapsed;
             btnExportExcel.Visibility = canExport ? Visibility.Visible : Visibility.Collapsed;
             dgMonthlyIncome.IsReadOnly = !canEdit;
         }
@@ -479,7 +481,7 @@ namespace TaxPersonnelManagement.Views
 
         private void BtnClearData_Click(object sender, RoutedEventArgs e)
         {
-            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Income_Edit, "Xóa dữ liệu thu nhập")) return;
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Income_Clear, "Xóa dữ liệu thu nhập")) return;
 
             if (lvPersonnel.SelectedItem is Personnel selectedPerson)
             {
@@ -570,7 +572,7 @@ namespace TaxPersonnelManagement.Views
 
         private void BtnBulkAdd_Click(object sender, RoutedEventArgs e)
         {
-            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Income_Edit, "Nhập thu nhập hàng loạt từ Excel")) return;
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Income_Import, "Nhập thu nhập hàng loạt từ Excel")) return;
 
             int selectedYear = (int)(cboYear.SelectedItem ?? DateTime.Now.Year);
             var dialog = new BulkIncomeDialog(selectedYear) { Owner = Window.GetWindow(this) };

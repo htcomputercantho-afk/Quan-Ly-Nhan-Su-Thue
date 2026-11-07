@@ -87,9 +87,9 @@ namespace TaxPersonnelManagement.Views
 
         private void ApplyAuthorization()
         {
-            btnAdd.Visibility = PermissionService.HasPermission(PermissionRegistry.Personnel_AddEdit) ? Visibility.Visible : Visibility.Collapsed;
-            btnImportExcel.Visibility = PermissionService.HasPermission(PermissionRegistry.Personnel_ImportExport) ? Visibility.Visible : Visibility.Collapsed;
-            btnExportExcel.Visibility = PermissionService.HasPermission(PermissionRegistry.Personnel_ImportExport) ? Visibility.Visible : Visibility.Collapsed;
+            btnAdd.Visibility = PermissionService.HasPermission(PermissionRegistry.Personnel_Add) ? Visibility.Visible : Visibility.Collapsed;
+            btnImportExcel.Visibility = PermissionService.HasPermission(PermissionRegistry.Personnel_Import) ? Visibility.Visible : Visibility.Collapsed;
+            btnExportExcel.Visibility = PermissionService.HasPermission(PermissionRegistry.Personnel_Export) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>
@@ -169,12 +169,25 @@ namespace TaxPersonnelManagement.Views
             if (lblUnpaidLeave != null) lblUnpaidLeave.FontSize = lblFont;
         }
 
-        private void AdminOnly_Loaded(object sender, RoutedEventArgs e)
+        private void EditOnly_Loaded(object sender, RoutedEventArgs e)
         {
-            if (App.CurrentUser?.Role == UserRole.Staff && sender is FrameworkElement element)
+            if (!PermissionService.HasPermission(PermissionRegistry.Personnel_Edit) && sender is FrameworkElement element)
             {
                 element.Visibility = Visibility.Collapsed;
             }
+        }
+
+        private void DeleteOnly_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (!PermissionService.HasPermission(PermissionRegistry.Personnel_Delete) && sender is FrameworkElement element)
+            {
+                element.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void AdminOnly_Loaded(object sender, RoutedEventArgs e)
+        {
+            DeleteOnly_Loaded(sender, e);
         }
 
         private void LoadDepartments()
@@ -551,7 +564,7 @@ namespace TaxPersonnelManagement.Views
 
         private void btnAdd_Click(object sender, RoutedEventArgs e)
         {
-            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Personnel_AddEdit, "Thêm mới hồ sơ cán bộ")) return;
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Personnel_Add, "Thêm mới hồ sơ cán bộ")) return;
             if (Application.Current.MainWindow is MainWindow mw)
             {
                 _savedScrollOffset = null; // Thêm mới thì không khôi phục cuộn
@@ -574,6 +587,8 @@ namespace TaxPersonnelManagement.Views
 
         private void btnEdit_Click(object sender, RoutedEventArgs e)
         {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Personnel_Edit, "Chỉnh sửa hồ sơ cán bộ")) return;
+
             int? id = sender is Button btn ? btn.Tag as int?
                      : sender is MenuItem mi ? mi.Tag as int? : null;
             if (id == null) return;
@@ -639,6 +654,8 @@ namespace TaxPersonnelManagement.Views
 
         private async void btnExportExcel_Click(object sender, RoutedEventArgs e)
         {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Personnel_Export, "Xuất danh sách cán bộ ra file Excel")) return;
+
             if (_fullFilteredList != null && _fullFilteredList.Any())
             {
                 var dlg = new Microsoft.Win32.SaveFileDialog();
@@ -681,6 +698,8 @@ namespace TaxPersonnelManagement.Views
 
         private async void btnImportExcel_Click(object sender, RoutedEventArgs e)
         {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Personnel_Import, "Nhập danh sách cán bộ từ file Excel")) return;
+
             var dlg = new Microsoft.Win32.OpenFileDialog();
             dlg.DefaultExt = ".xlsx";
             dlg.Filter = "Excel Documents (.xlsx)|*.xlsx";

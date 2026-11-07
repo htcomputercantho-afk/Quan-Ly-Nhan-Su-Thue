@@ -1,3 +1,4 @@
+using TaxPersonnelManagement.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +21,15 @@ namespace TaxPersonnelManagement.Views
         {
             InitializeComponent();
             LoadData();
+            ApplyPermissions();
+            this.Loaded += (s, e) => ApplyPermissions();
+        }
+
+        private void ApplyPermissions()
+        {
+            bool canExport = PermissionService.HasPermission(PermissionRegistry.EmulationReward_Export);
+            if (btnExportExcel != null)
+                btnExportExcel.Visibility = canExport ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void LoadData()
@@ -132,6 +142,8 @@ namespace TaxPersonnelManagement.Views
 
         private void BtnExportExcel_Click(object sender, RoutedEventArgs e)
         {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.EmulationReward_Export, "Xuất danh sách thi đua khen thưởng ra file Excel")) return;
+
             if (_allPersonnel == null || !_allPersonnel.Any())
             {
                 var warning = new WarningWindow("Không có dữ liệu để xuất!", "Thông báo");

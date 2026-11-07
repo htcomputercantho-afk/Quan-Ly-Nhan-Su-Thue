@@ -221,8 +221,13 @@ namespace TaxPersonnelManagement.Models
 
         // 3. Hồ sơ Cán bộ (Nhân sự)
         public const string Menu_Personnel = "Menu_Personnel";
-        public const string Personnel_AddEdit = "Personnel_AddEdit";
+        public const string Personnel_Add = "Personnel_Add";
+        public const string Personnel_Edit = "Personnel_Edit";
         public const string Personnel_Delete = "Personnel_Delete";
+        public const string Personnel_Import = "Personnel_Import";
+        public const string Personnel_Export = "Personnel_Export";
+        // Hằng số tương thích ngược (Legacy fallback)
+        public const string Personnel_AddEdit = "Personnel_AddEdit";
         public const string Personnel_ImportExport = "Personnel_ImportExport";
 
         // 4. Lương & Thu nhập
@@ -231,18 +236,24 @@ namespace TaxPersonnelManagement.Models
         public const string Salary_Export = "Salary_Export";
         public const string Menu_AnnualIncome = "Menu_AnnualIncome";
         public const string Income_Edit = "Income_Edit";
+        public const string Income_Import = "Income_Import";
+        public const string Income_Clear = "Income_Clear";
         public const string Income_Export = "Income_Export";
 
         // 5. Chi tiết nghỉ & Thời gian công tác
         public const string Menu_LeaveDetail = "Menu_LeaveDetail";
         public const string Leave_Manage = "Leave_Manage";
+        public const string Leave_Export = "Leave_Export";
         public const string Menu_PositionDuration = "Menu_PositionDuration";
+        public const string PositionDuration_Export = "PositionDuration_Export";
 
         // 6. Thi đua khen thưởng & Đánh giá xếp loại
         public const string Menu_EmulationReward = "Menu_EmulationReward";
         public const string EmulationReward_Manage = "EmulationReward_Manage";
+        public const string EmulationReward_Export = "EmulationReward_Export";
         public const string Menu_Evaluation = "Menu_Evaluation";
         public const string Evaluation_Manage = "Evaluation_Manage";
+        public const string Evaluation_Import = "Evaluation_Import";
         public const string Evaluation_Export = "Evaluation_Export";
 
         // 7. Đào tạo, bồi dưỡng
@@ -305,9 +316,11 @@ namespace TaxPersonnelManagement.Models
                 Description = "Xem, thêm mới, sửa, xóa và xuất nhập Excel hồ sơ cán bộ"
             };
             groupPersonnel.Permissions.Add(new(Menu_Personnel, "Xem Menu Nhân sự", "Hiển thị menu và cho phép xem chi tiết hồ sơ cán bộ"));
-            groupPersonnel.Permissions.Add(new(Personnel_AddEdit, "Thêm mới & Cập nhật hồ sơ (Nút Lưu)", "Cho phép chỉnh sửa thông tin cá nhân, công tác, văn bằng, quá trình"));
+            groupPersonnel.Permissions.Add(new(Personnel_Add, "Thêm mới hồ sơ cán bộ", "Cho phép sử dụng nút '+ Thêm cán bộ' tạo hồ sơ công chức mới"));
+            groupPersonnel.Permissions.Add(new(Personnel_Edit, "Cập nhật & Chỉnh sửa hồ sơ", "Nút Bút chì sửa và nút 'Lưu' trong màn hình chi tiết cán bộ"));
             groupPersonnel.Permissions.Add(new(Personnel_Delete, "Xóa hồ sơ cán bộ", "Cho phép xóa hồ sơ cán bộ ra khỏi hệ thống"));
-            groupPersonnel.Permissions.Add(new(Personnel_ImportExport, "Xuất & Nhập Excel cán bộ", "Cho phép tải file Excel mẫu và xuất báo cáo danh sách công chức"));
+            groupPersonnel.Permissions.Add(new(Personnel_Import, "Nhập Excel hồ sơ cán bộ", "Cho phép tải file Excel mẫu và nhập dữ liệu cán bộ từ Excel"));
+            groupPersonnel.Permissions.Add(new(Personnel_Export, "Xuất Excel danh sách cán bộ", "Cho phép xuất danh sách cán bộ công chức ra file Excel"));
             groupPersonnel.HookItemEvents();
             _registeredGroups.Add(groupPersonnel);
 
@@ -323,8 +336,10 @@ namespace TaxPersonnelManagement.Models
             groupSalary.Permissions.Add(new(Salary_Update, "Cập nhật nâng lương & Nâng trước hạn", "Cập nhật ngày hưởng lương mới, quyết định và xét trước hạn"));
             groupSalary.Permissions.Add(new(Salary_Export, "Xuất Excel danh sách nâng lương", "Xuất file báo cáo danh sách nâng lương"));
             groupSalary.Permissions.Add(new(Menu_AnnualIncome, "Xem Menu Tổng thu nhập năm", "Xem bảng chi tiết thu nhập từng tháng của công chức"));
-            groupSalary.Permissions.Add(new(Income_Edit, "Chỉnh sửa & Nhập hàng loạt thu nhập", "Cho phép nhập dữ liệu lương, thưởng, làm thêm giờ và nhập Excel"));
-            groupSalary.Permissions.Add(new(Income_Export, "Xuất Excel bảng kê thu nhập", "Xuất file Excel tổng hợp thu nhập"));
+            groupSalary.Permissions.Add(new(Income_Edit, "Chỉnh sửa & Lưu bảng thu nhập", "Chỉnh sửa bảng thu nhập 12 tháng, lưu dữ liệu và sửa thu nhập khác"));
+            groupSalary.Permissions.Add(new(Income_Import, "Nhập Excel thu nhập hàng loạt", "Nút 'Thêm nhiều khoản' để nhập dữ liệu thu nhập từ file Excel"));
+            groupSalary.Permissions.Add(new(Income_Clear, "Xóa dữ liệu thu nhập", "Nút 'Xóa dữ liệu' thu nhập của các tháng trong năm"));
+            groupSalary.Permissions.Add(new(Income_Export, "Xuất Excel bảng kê thu nhập", "Xuất file Excel tổng hợp thu nhập năm"));
             groupSalary.HookItemEvents();
             _registeredGroups.Add(groupSalary);
 
@@ -338,7 +353,9 @@ namespace TaxPersonnelManagement.Models
             };
             groupLeave.Permissions.Add(new(Menu_LeaveDetail, "Xem Menu Chi tiết nghỉ", "Xem danh sách tổng hợp ngày nghỉ phép, ốm, thai sản..."));
             groupLeave.Permissions.Add(new(Leave_Manage, "Thêm & Điều chỉnh ngày nghỉ", "Thêm mới đợt nghỉ hoặc cập nhật, xóa lịch sử nghỉ của cán bộ"));
+            groupLeave.Permissions.Add(new(Leave_Export, "Xuất Excel chi tiết ngày nghỉ", "Xuất các loại báo cáo chi tiết ngày nghỉ ra file Excel"));
             groupLeave.Permissions.Add(new(Menu_PositionDuration, "Xem Menu Thời gian công tác", "Theo dõi thời gian giữ vị trí lãnh đạo, ngạch, công tác theo quy định"));
+            groupLeave.Permissions.Add(new(PositionDuration_Export, "Xuất Excel thời gian công tác", "Xuất báo cáo thời gian giữ chức vụ, ngạch công tác ra file Excel"));
             groupLeave.HookItemEvents();
             _registeredGroups.Add(groupLeave);
 
@@ -352,9 +369,11 @@ namespace TaxPersonnelManagement.Models
             };
             groupReward.Permissions.Add(new(Menu_EmulationReward, "Xem Menu Thi đua khen thưởng", "Xem danh sách quyết định khen thưởng"));
             groupReward.Permissions.Add(new(EmulationReward_Manage, "Thêm, sửa, xóa khen thưởng", "Cập nhật danh hiệu thi đua và quyết định khen thưởng"));
+            groupReward.Permissions.Add(new(EmulationReward_Export, "Xuất Excel danh sách khen thưởng", "Xuất báo cáo danh hiệu thi đua và hình thức khen thưởng ra Excel"));
             groupReward.Permissions.Add(new(Menu_Evaluation, "Xem Menu Đánh giá xếp loại chất lượng", "Xem lịch sử xếp loại chất lượng công chức"));
-            groupReward.Permissions.Add(new(Evaluation_Manage, "Cập nhật xếp loại & Nhập Excel", "Lưu kết quả xếp loại, sửa trực tiếp, quyết định hàng loạt và nhập Excel"));
-            groupReward.Permissions.Add(new(Evaluation_Export, "Xuất Excel danh sách xếp loại", "Xuất file báo cáo danh sách xếp loại ra Excel"));
+            groupReward.Permissions.Add(new(Evaluation_Manage, "Cập nhật xếp loại & Quyết định hàng loạt", "Lưu kết quả xếp loại và ra quyết định hàng loạt"));
+            groupReward.Permissions.Add(new(Evaluation_Import, "Nhập Excel kết quả xếp loại", "Nút 'Nhập Excel' tải file mẫu và nhập kết quả xếp loại từ Excel"));
+            groupReward.Permissions.Add(new(Evaluation_Export, "Xuất Excel dữ liệu xếp loại", "Nút 'Xuất Excel' xuất báo cáo lịch sử xếp loại cán bộ ra file Excel"));
             groupReward.HookItemEvents();
             _registeredGroups.Add(groupReward);
 

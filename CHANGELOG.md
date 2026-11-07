@@ -1,5 +1,25 @@
 # Nhật ký thay đổi (CHANGELOG)
 
+## v1.6.8.0 — 2026-11-07
+- [Phân quyền Vai trò Chi tiết (Granular Dynamic RBAC)]:
+    + Tách biệt độc lập quyền Nhập Excel và Xuất Excel cho từng phân hệ nghiệp vụ:
+        * Phân hệ Hồ sơ Cán bộ (Nhân sự): Tách riêng 'Personnel_Import' (Nhập Excel hồ sơ cán bộ) và 'Personnel_Export' (Xuất Excel danh sách cán bộ). Giúp dễ dàng cấu hình cho phép nhân viên chỉ được xuất dữ liệu mà không được nhập khẩu hoặc can thiệp dữ liệu cán bộ.
+        * Phân hệ Lương & Tổng thu nhập năm: Tách riêng 'Income_Import' (Nút 'Thêm nhiều khoản' để nhập thu nhập từ file Excel) và 'Income_Export' (Xuất Excel bảng kê thu nhập).
+        * Phân hệ Đánh giá Xếp loại công chức: Tách riêng 'Evaluation_Import' (Nút 'Nhập Excel' kết quả xếp loại) và 'Evaluation_Export' (Nút 'Xuất Excel' dữ liệu xếp loại).
+        * Bổ sung quyền Xuất Excel độc lập cho các màn hình: 'Leave_Export' (Xuất Excel chi tiết ngày nghỉ), 'PositionDuration_Export' (Xuất Excel thời gian công tác), 'EmulationReward_Export' (Xuất Excel danh sách thi đua khen thưởng).
+    + Phân quyền chi tiết cho từng nút thao tác nghiệp vụ (Thêm, Sửa, Xóa, Lưu...):
+        * Hồ sơ Cán bộ: Phân tách riêng quyền 'Personnel_Add' (Nút '+ Thêm cán bộ'), 'Personnel_Edit' (Icon Bút chì trên từng dòng và nút 'Lưu' trong màn hình chi tiết), 'Personnel_Delete' (Icon Thùng rác xóa trên từng dòng).
+        * Thu nhập năm: Phân tách riêng quyền 'Income_Edit' (Chỉnh sửa bảng 12 tháng, nút 'Lưu dữ liệu' và chi tiết khoản khác), 'Income_Clear' (Nút 'Xóa dữ liệu' thu nhập).
+        * Xếp loại công chức: Phân tách riêng quyền 'Evaluation_Manage' (Cập nhật kết quả xếp loại trực tiếp và nút 'Quyết định hàng loạt').
+    + Bảo vệ 2 lớp (Double-layer Security) & Tương thích ngược 100%:
+        * Tự động ẩn các nút chức năng trên giao diện khi vai trò không được cấp phép.
+        * Kiểm tra chặt chẽ tại code xử lý sự kiện (Code-behind), lập tức chặn và bật thông báo 'Từ chối truy cập' nếu không đủ quyền.
+        * Cơ chế Fallback an toàn: Các tài khoản và vai trò cũ tự động kế thừa quyền tương ứng, không gây gián đoạn vận hành.
+- [Sửa Lỗi Đồng Bộ Google Drive & Tự Động Khởi Động Lại Ứng Dụng (Auto-Restart)]:
+    + Khắc phục triệt để hiện tượng màn hình bị trắng trơn (Blank Screen) sau khi bấm đồng ý tải dữ liệu cập nhật từ Google Drive lúc khởi động app.
+    + Bổ sung cơ chế Tự động Restart ứng dụng: Sau khi tải dữ liệu mới nhất thành công, hệ thống hiện thông báo xác nhận và tự động khởi động lại ứng dụng tức thì qua 'Environment.ProcessPath' để nạp toàn bộ CSDL SQLite mới, người dùng không cần phải đóng mở lại bằng tay.
+    + Chuẩn hóa và đồng bộ cơ chế tự khởi động lại an toàn cho màn hình Sao lưu & Phục hồi dữ liệu.
+
 ## v1.6.7.0 — 2026-11-05
 - [Hoàn thiện & Áp dụng Triệt để Phân quyền RBAC trên Toàn bộ Phân hệ Nghiệp vụ]:
     + Tách quyền Xuất Excel độc lập cho từng phân hệ & Hỗ trợ tương thích ngược 100%:
