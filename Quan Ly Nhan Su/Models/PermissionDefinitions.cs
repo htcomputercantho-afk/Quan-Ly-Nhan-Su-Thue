@@ -271,6 +271,10 @@ namespace TaxPersonnelManagement.Models
         public const string Rotation_Export = "Rotation_Export";
         public const string Menu_DutyAssignment = "Menu_DutyAssignment";
         public const string DutyAssignment_Upload = "DutyAssignment_Upload";
+        public const string Menu_DutySchedule = "Menu_DutySchedule";
+        public const string DutySchedule_Manage = "DutySchedule_Manage";
+        public const string DutySchedule_ImportPdf = "DutySchedule_ImportPdf";
+        public const string DutySchedule_Export = "DutySchedule_Export";
 
         // 9. Quản trị hệ thống
         public const string RoleManagement_Manage = "Menu_RoleManagement";
@@ -408,6 +412,10 @@ namespace TaxPersonnelManagement.Models
             groupPlanning.Permissions.Add(new(Rotation_Export, "Xuất Excel danh sách luân chuyển", "Xuất file Excel danh sách cán bộ luân chuyển"));
             groupPlanning.Permissions.Add(new(Menu_DutyAssignment, "Xem Menu Phân công nhiệm vụ", "Xem tài liệu phân công nhiệm vụ theo Tổ hàng tháng"));
             groupPlanning.Permissions.Add(new(DutyAssignment_Upload, "Tải lên & Xóa file phân công", "Tải file PDF phân công nhiệm vụ lên hệ thống"));
+            groupPlanning.Permissions.Add(new(Menu_DutySchedule, "Xem Menu Lịch trực cơ quan", "Xem tổng quan và tra cứu lịch trực thứ 7, ngày lễ, Tết"));
+            groupPlanning.Permissions.Add(new(DutySchedule_Manage, "Quản lý & Xác nhận lịch trực", "Tạo thủ công, chỉnh sửa, xác nhận và xóa đợt lịch trực"));
+            groupPlanning.Permissions.Add(new(DutySchedule_ImportPdf, "Nhập lịch trực từ PDF", "Tải lên và trích xuất dữ liệu lịch trực từ file PDF"));
+            groupPlanning.Permissions.Add(new(DutySchedule_Export, "Xuất Excel lịch trực cơ quan", "Xuất bảng tổng hợp và tra cứu lịch trực ra file Excel"));
             groupPlanning.HookItemEvents();
             _registeredGroups.Add(groupPlanning);
 

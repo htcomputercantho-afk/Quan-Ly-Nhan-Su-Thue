@@ -306,7 +306,33 @@ namespace TaxPersonnelManagement.Views
                     barSen3.Height = maxSenPct > 0 ? (sen3Ratio / maxSenPct) * 120 : 0;
                     barSen4.Height = maxSenPct > 0 ? (sen4Ratio / maxSenPct) * 120 : 0;
 
-                    // 7. Thống kê các ngạch công chức
+                    // 7. Thống kê Trình độ lý luận chính trị & Quản lý nhà nước
+                    var filteredIds = list.Select(p => p.Id).ToList();
+                    var allDegrees = db.PersonnelDegrees.AsNoTracking()
+                        .Where(d => filteredIds.Contains(d.PersonnelId))
+                        .ToList();
+
+                    var polRows = CalculatePoliticalTheoryStatistics(list, allDegrees, total);
+                    icPoliticalTheory.ItemsSource = polRows;
+                    int polTotalCount = polRows.Sum(r => r.Count);
+                    double polTotalRatio = total > 0 ? (double)polTotalCount / total * 100 : 0;
+                    txtPolTheoryTotalCount.Text = polTotalCount.ToString();
+                    txtPolTheoryTotalRatio.Text = $"{polTotalRatio:F1}%";
+                    txtPolTheorySummary.Text = total > 0
+                        ? $"* Tổng số đã qua đào tạo Lý luận chính trị: {polTotalCount}/{total} công chức (Tỷ lệ: {polTotalRatio:F1}%). Chưa có thông tin: {total - polTotalCount} người."
+                        : "* Chưa có dữ liệu công chức.";
+
+                    var stateRows = CalculateStateManagementStatistics(list, allDegrees, total);
+                    icStateManagement.ItemsSource = stateRows;
+                    int stateTotalCount = stateRows.Sum(r => r.Count);
+                    double stateTotalRatio = total > 0 ? (double)stateTotalCount / total * 100 : 0;
+                    txtStateMgmtTotalCount.Text = stateTotalCount.ToString();
+                    txtStateMgmtTotalRatio.Text = $"{stateTotalRatio:F1}%";
+                    txtStateMgmtSummary.Text = total > 0
+                        ? $"* Tổng số đã có chứng chỉ Quản lý nhà nước: {stateTotalCount}/{total} công chức (Tỷ lệ: {stateTotalRatio:F1}%). Chưa có thông tin: {total - stateTotalCount} người."
+                        : "* Chưa có dữ liệu công chức.";
+
+                    // 8. Thống kê các ngạch công chức
                     var rankRows = CalculateRankStatistics(list, db, total);
                     icRankStatistics.ItemsSource = rankRows;
 
@@ -414,6 +440,71 @@ namespace TaxPersonnelManagement.Views
                 else if (years <= 20) sen3++;
                 else sen4++;
             }
+        }
+
+        private static List<string> GetPersonDegreeTexts(Personnel p, List<PersonnelDegree> allDegrees, string degreeType, string? directField)
+        {
+            var texts = allDegrees
+                .Where(d => d.PersonnelId == p.Id && d.DegreeType != null &&
+                            d.DegreeType.Trim().Equals(degreeType, StringComparison.OrdinalIgnoreCase) &&
+                            !string.IsNullOrWhiteSpace(d.DegreeName))
+                .Select(d => d.DegreeName!.Trim().ToLower())
+                .ToList();
+
+            if (!string.IsNullOrWhiteSpace(directField))
+                texts.Add(directField.Trim().ToLower());
+
+            return texts;
+        }
+
+        private static List<LevelStatisticsRow> BuildLevelRows(int total, params (string Name, int Count)[] items)
+        {
+            return items.Select(item =>
+            {
+                double ratio = total > 0 ? (double)item.Count / total * 100 : 0;
+                return new LevelStatisticsRow
+                {
+                    LevelName = item.Name,
+                    Count = item.Count,
+                    Ratio = ratio,
+                    RatioText = $"{ratio:F1}%",
+                    BarRatio = ratio
+                };
+            }).ToList();
+        }
+
+        private static List<LevelStatisticsRow> CalculatePoliticalTheoryStatistics(List<Personnel> list, List<PersonnelDegree> allDegrees, int total)
+        {
+            int caoCap = 0, trungCap = 0, soCap = 0;
+
+            foreach (var p in list)
+            {
+                var texts = GetPersonDegreeTexts(p, allDegrees, "Lý luận chính trị", p.PoliticalTheoryLevel);
+                if (texts.Any(t => t.Contains("cao cấp")))
+                    caoCap++;
+                else if (texts.Any(t => t.Contains("trung cấp")))
+                    trungCap++;
+                else if (texts.Any(t => t.Contains("sơ cấp")))
+                    soCap++;
+            }
+
+            return BuildLevelRows(total, ("Cao cấp", caoCap), ("Trung cấp", trungCap), ("Sơ cấp", soCap));
+        }
+
+        private static List<LevelStatisticsRow> CalculateStateManagementStatistics(List<Personnel> list, List<PersonnelDegree> allDegrees, int total)
+        {
+            int chuyenVienChinh = 0, chuyenVien = 0;
+
+            foreach (var p in list)
+            {
+                var texts = GetPersonDegreeTexts(p, allDegrees, "Quản lý Nhà nước", p.StateManagementLevel);
+                if (texts.Any(t => t.Contains("chuyên viên chính")))
+                    chuyenVienChinh++;
+                else if (texts.Any(t => t.Contains("chuyên viên")))
+                    chuyenVien++;
+            }
+
+            return BuildLevelRows(total, ("Chuyên viên chính", chuyenVienChinh), ("Chuyên viên", chuyenVien));
         }
 
         /// <summary>
@@ -856,8 +947,19 @@ namespace TaxPersonnelManagement.Views
                         }
 
                         // Dữ liệu thống kê theo nhóm
+                        var filteredIds = list.Select(p => p.Id).ToList();
+                        var allDegrees = db.PersonnelDegrees.AsNoTracking()
+                            .Where(d => filteredIds.Contains(d.PersonnelId))
+                            .ToList();
+                        var polRows = CalculatePoliticalTheoryStatistics(list, allDegrees, total);
+                        var stateRows = CalculateStateManagementStatistics(list, allDegrees, total);
                         var rankRows = CalculateRankStatistics(list, db, total);
                         var teamRows = CalculateTeamLeadershipRows(list);
+
+                        int polTotalCount = polRows.Sum(r => r.Count);
+                        double polTotalRatio = total > 0 ? (double)polTotalCount / total * 100 : 0;
+                        int stateTotalCount = stateRows.Sum(r => r.Count);
+                        double stateTotalRatio = total > 0 ? (double)stateTotalCount / total * 100 : 0;
 
                         var rowData = new List<(string Name, double Count, double Ratio, bool IsGroup)>
                         {
@@ -886,8 +988,19 @@ namespace TaxPersonnelManagement.Views
                             ("Từ 11 - 20 năm", sen3, sen3Ratio, false),
                             ("Trên 20 năm", sen4, sen4Ratio, false),
 
-                            ("CÁC NGẠCH CÔNG CHỨC", 0, 0, true)
+                            ("TRÌNH ĐỘ LÝ LUẬN CHÍNH TRỊ", 0, 0, true)
                         };
+
+                        foreach (var pr in polRows)
+                            rowData.Add((pr.LevelName, pr.Count, pr.Ratio, false));
+                        rowData.Add(("Tổng (Lý luận chính trị)", polTotalCount, polTotalRatio, false));
+
+                        rowData.Add(("QUẢN LÝ NHÀ NƯỚC VÀ TƯƠNG ĐƯƠNG", 0, 0, true));
+                        foreach (var sr in stateRows)
+                            rowData.Add((sr.LevelName, sr.Count, sr.Ratio, false));
+                        rowData.Add(("Tổng (Quản lý nhà nước)", stateTotalCount, stateTotalRatio, false));
+
+                        rowData.Add(("CÁC NGẠCH CÔNG CHỨC", 0, 0, true));
 
                         foreach (var r in rankRows)
                         {
@@ -931,7 +1044,9 @@ namespace TaxPersonnelManagement.Views
                                 cellRatio.Style.NumberFormat.Format = "0.0";
 
                                 // In đậm dòng tổng số
-                                if (data.Name == "TỔNG SỐ CÔNG CHỨC")
+                                if (data.Name == "TỔNG SỐ CÔNG CHỨC" ||
+                                    data.Name == "Tổng (Lý luận chính trị)" ||
+                                    data.Name == "Tổng (Quản lý nhà nước)")
                                 {
                                     wsSummary.Cell(curRow, 1).Style.Font.Bold = true;
                                     cellCount.Style.Font.Bold = true;
@@ -1247,6 +1362,16 @@ namespace TaxPersonnelManagement.Views
         public string RatioText { get; set; } = string.Empty;
         public double BarRatio { get; set; }
         public bool IsUnassigned { get; set; }
+    }
+
+    /// <summary>DTO cho một dòng trong bảng thống kê trình độ (Lý luận chính trị / Quản lý nhà nước).</summary>
+    public class LevelStatisticsRow
+    {
+        public string LevelName { get; set; } = string.Empty;
+        public int Count { get; set; }
+        public double Ratio { get; set; }
+        public string RatioText { get; set; } = string.Empty;
+        public double BarRatio { get; set; }
     }
 
     /// <summary>DTO cho một dòng trong bảng thống kê lãnh đạo tổ.</summary>

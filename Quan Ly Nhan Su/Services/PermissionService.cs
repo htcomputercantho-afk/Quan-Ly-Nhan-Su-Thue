@@ -143,6 +143,8 @@ namespace TaxPersonnelManagement.Services
                     perms.Add(PermissionRegistry.Menu_Rotation);
                     perms.Add(PermissionRegistry.Rotation_Export);
                     perms.Add(PermissionRegistry.Menu_DutyAssignment);
+                    perms.Add(PermissionRegistry.Menu_DutySchedule);
+                    perms.Add(PermissionRegistry.DutySchedule_Export);
                 }
                 else
                 {
@@ -160,6 +162,7 @@ namespace TaxPersonnelManagement.Services
                     perms.Add(PermissionRegistry.Menu_Planning);
                     perms.Add(PermissionRegistry.Menu_Rotation);
                     perms.Add(PermissionRegistry.Menu_DutyAssignment);
+                    perms.Add(PermissionRegistry.Menu_DutySchedule);
                 }
             }
 

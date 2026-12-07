@@ -319,7 +319,7 @@
                 </Grid>
 
                 <!-- ROW 3: Bar Charts (Age & Seniority) -->
-                <Grid>
+                <Grid Margin="0 0 0 16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="1*"/>
                         <ColumnDefinition Width="1*"/>
@@ -538,6 +538,210 @@
                                     <TextBlock Grid.Row="2" Text="Trên 20 năm" FontSize="11" HorizontalAlignment="Center" Margin="0 6 0 0" Foreground="#4B5563" FontWeight="Medium"/>
                                 </Grid>
                             </Grid>
+                        </Grid>
+                    </materialDesign:Card>
+                </Grid>
+
+                <!-- ROW 4: Trình độ Lý luận chính trị & Quản lý nhà nước -->
+                <Grid Margin="0 0 0 15">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1*"/>
+                        <ColumnDefinition Width="1*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Card: Trình độ lý luận chính trị -->
+                    <materialDesign:Card Grid.Column="0" Margin="0 0 10 0" Padding="22" UniformCornerRadius="12" Background="White">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Header -->
+                            <StackPanel Orientation="Horizontal" Grid.Row="0" Margin="0 0 0 16">
+                                <materialDesign:PackIcon Kind="BookOpenPageVariant" Width="22" Height="22" Foreground="#B45309" VerticalAlignment="Center" Margin="0 0 8 0"/>
+                                <TextBlock Text="TRÌNH ĐỘ LÝ LUẬN CHÍNH TRỊ" Style="{StaticResource CardTitleText}" Foreground="#B45309"/>
+                            </StackPanel>
+
+                            <!-- Table -->
+                            <Grid Grid.Row="1">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <!-- Table Header -->
+                                <Border Grid.Row="0" Background="#FEF3C7" CornerRadius="8" Padding="14 8" Margin="0 0 0 4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="150"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="TRÌNH ĐỘ" FontFamily="{StaticResource AppHeadingFont}" FontWeight="Bold" FontSize="12" Foreground="#B45309"/>
+                                        <TextBlock Grid.Column="1" Text="SỐ LƯỢNG" FontFamily="{StaticResource AppHeadingFont}" FontWeight="Bold" FontSize="12" Foreground="#B45309" TextAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="TỶ LỆ (%)" FontFamily="{StaticResource AppHeadingFont}" FontWeight="Bold" FontSize="12" Foreground="#B45309" TextAlignment="Center"/>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Data Rows -->
+                                <ItemsControl x:Name="icPoliticalTheory" Grid.Row="1">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="#E5E7EB" BorderThickness="0 0 0 1" Padding="14 10">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="90"/>
+                                                        <ColumnDefinition Width="150"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border Width="8" Height="8" Background="#D97706" CornerRadius="4" Margin="0 0 8 0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding LevelName}" FontSize="13" FontWeight="SemiBold" Foreground="#1F2937" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                    <Border Grid.Column="1" Background="#FEF3C7" CornerRadius="6" Padding="8 3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Count}" FontSize="13" FontWeight="Bold" Foreground="#B45309" TextAlignment="Center"/>
+                                                    </Border>
+                                                    <Grid Grid.Column="2" VerticalAlignment="Center" Margin="8 0 0 0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="48"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding RatioText}" FontSize="12" FontWeight="SemiBold" Foreground="#4B5563" VerticalAlignment="Center"/>
+                                                        <Border Grid.Column="1" CornerRadius="4" ClipToBounds="True" Background="#E2E8F0" Height="8" VerticalAlignment="Center">
+                                                            <ProgressBar Value="{Binding BarRatio, Mode=OneWay}" Minimum="0" Maximum="100" Height="8" Foreground="#D97706" Background="Transparent" BorderThickness="0"/>
+                                                        </Border>
+                                                    </Grid>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Footer Total -->
+                                <Border Grid.Row="2" Background="#FEF3C7" BorderBrush="#FDE68A" BorderThickness="0 1.5 0 0" Padding="14 10" Margin="0 2 0 0" CornerRadius="0 0 8 8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="150"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <materialDesign:PackIcon Kind="Sigma" Width="16" Height="16" Foreground="#B45309" VerticalAlignment="Center" Margin="0 0 6 0"/>
+                                            <TextBlock Text="TỔNG" FontFamily="{StaticResource AppHeadingFont}" FontWeight="Bold" FontSize="13" Foreground="#B45309" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Background="#B45309" CornerRadius="6" Padding="8 3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <TextBlock x:Name="txtPolTheoryTotalCount" Text="0" FontSize="12.5" FontWeight="Bold" Foreground="White" TextAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock x:Name="txtPolTheoryTotalRatio" Grid.Column="2" Text="0.0%" FontSize="12.5" FontWeight="Bold" Foreground="#B45309" TextAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+
+                            <!-- Summary Note -->
+                            <Border Grid.Row="2" Background="#F9FAFB" CornerRadius="6" Padding="12 10" Margin="0 12 0 0">
+                                <TextBlock x:Name="txtPolTheorySummary" FontSize="12.5" TextWrapping="Wrap" Foreground="#475569" FontStyle="Italic" LineHeight="18"/>
+                            </Border>
+                        </Grid>
+                    </materialDesign:Card>
+
+                    <!-- Card: Quản lý nhà nước và tương đương -->
+                    <materialDesign:Card Grid.Column="1" Margin="10 0 0 0" Padding="22" UniformCornerRadius="12" Background="White">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Header -->
+                            <StackPanel Orientation="Horizontal" Grid.Row="0" Margin="0 0 0 16">
+                                <materialDesign:PackIcon Kind="BankOutline" Width="22" Height="22" Foreground="#0369A1" VerticalAlignment="Center" Margin="0 0 8 0"/>
+                                <TextBlock Text="QUẢN LÝ NHÀ NƯỚC VÀ TƯƠNG ĐƯƠNG" Style="{StaticResource CardTitleText}" Foreground="#0369A1"/>
+                            </StackPanel>
+
+                            <!-- Table -->
+                            <Grid Grid.Row="1">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <!-- Table Header -->
+                                <Border Grid.Row="0" Background="#E0F2FE" CornerRadius="8" Padding="14 8" Margin="0 0 0 4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="150"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="TRÌNH ĐỘ" FontFamily="{StaticResource AppHeadingFont}" FontWeight="Bold" FontSize="12" Foreground="#0369A1"/>
+                                        <TextBlock Grid.Column="1" Text="SỐ LƯỢNG" FontFamily="{StaticResource AppHeadingFont}" FontWeight="Bold" FontSize="12" Foreground="#0369A1" TextAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="TỶ LỆ (%)" FontFamily="{StaticResource AppHeadingFont}" FontWeight="Bold" FontSize="12" Foreground="#0369A1" TextAlignment="Center"/>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Data Rows -->
+                                <ItemsControl x:Name="icStateManagement" Grid.Row="1">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="#E5E7EB" BorderThickness="0 0 0 1" Padding="14 10">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="90"/>
+                                                        <ColumnDefinition Width="150"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border Width="8" Height="8" Background="#0284C7" CornerRadius="4" Margin="0 0 8 0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding LevelName}" FontSize="13" FontWeight="SemiBold" Foreground="#1F2937" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                    <Border Grid.Column="1" Background="#E0F2FE" CornerRadius="6" Padding="8 3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Count}" FontSize="13" FontWeight="Bold" Foreground="#0369A1" TextAlignment="Center"/>
+                                                    </Border>
+                                                    <Grid Grid.Column="2" VerticalAlignment="Center" Margin="8 0 0 0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="48"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding RatioText}" FontSize="12" FontWeight="SemiBold" Foreground="#4B5563" VerticalAlignment="Center"/>
+                                                        <Border Grid.Column="1" CornerRadius="4" ClipToBounds="True" Background="#E2E8F0" Height="8" VerticalAlignment="Center">
+                                                            <ProgressBar Value="{Binding BarRatio, Mode=OneWay}" Minimum="0" Maximum="100" Height="8" Foreground="#0284C7" Background="Transparent" BorderThickness="0"/>
+                                                        </Border>
+                                                    </Grid>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Footer Total -->
+                                <Border Grid.Row="2" Background="#E0F2FE" BorderBrush="#BAE6FD" BorderThickness="0 1.5 0 0" Padding="14 10" Margin="0 2 0 0" CornerRadius="0 0 8 8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="150"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <materialDesign:PackIcon Kind="Sigma" Width="16" Height="16" Foreground="#0369A1" VerticalAlignment="Center" Margin="0 0 6 0"/>
+                                            <TextBlock Text="TỔNG" FontFamily="{StaticResource AppHeadingFont}" FontWeight="Bold" FontSize="13" Foreground="#0369A1" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Background="#0369A1" CornerRadius="6" Padding="8 3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <TextBlock x:Name="txtStateMgmtTotalCount" Text="0" FontSize="12.5" FontWeight="Bold" Foreground="White" TextAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock x:Name="txtStateMgmtTotalRatio" Grid.Column="2" Text="0.0%" FontSize="12.5" FontWeight="Bold" Foreground="#0369A1" TextAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+
+                            <!-- Summary Note -->
+                            <Border Grid.Row="2" Background="#F9FAFB" CornerRadius="6" Padding="12 10" Margin="0 12 0 0">
+                                <TextBlock x:Name="txtStateMgmtSummary" FontSize="12.5" TextWrapping="Wrap" Foreground="#475569" FontStyle="Italic" LineHeight="18"/>
+                            </Border>
                         </Grid>
                     </materialDesign:Card>
                 </Grid>

@@ -1,0 +1,699 @@
+<Window x:Class="TaxPersonnelManagement.Views.DutyScheduleImportReviewDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:helpers="clr-namespace:TaxPersonnelManagement.Helpers"
+        Title="Kiểm tra &amp; Hiệu chỉnh dữ liệu nhập từ PDF"
+        Width="1280" Height="820" MinWidth="1060" MinHeight="660"
+        WindowStartupLocation="CenterOwner"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Language="vi-VN">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesignTheme.Defaults.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesignTheme.Button.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesignTheme.ComboBox.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="ActionBtnView" TargetType="Button">
+                <Setter Property="Width" Value="30"/>
+                <Setter Property="Height" Value="30"/>
+                <Setter Property="Margin" Value="2 0"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="8">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bg" Property="Background" Value="#F1F5F9"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="bg" Property="Background" Value="#E2E8F0"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="ReviewTabPill" TargetType="RadioButton">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="FontWeight" Value="Medium"/>
+                <Setter Property="Foreground" Value="#64748B"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="pill" Background="Transparent" CornerRadius="16" Padding="15 0" Height="34" Margin="2 0">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="pill" Property="Background" Value="#E2E8F0"/>
+                                    <Setter Property="Foreground" Value="#1E293B"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="pill" Property="Background" Value="White"/>
+                                    <Setter Property="Foreground" Value="#1D4ED8"/>
+                                    <Setter Property="FontWeight" Value="Bold"/>
+                                    <Setter TargetName="pill" Property="Effect">
+                                        <Setter.Value>
+                                            <DropShadowEffect BlurRadius="6" ShadowDepth="1" Opacity="0.12" Color="#000000"/>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border Background="#F8FAFC" CornerRadius="14" Margin="12" BorderBrush="#CBD5E1" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.22" Color="#0F172A"/>
+        </Border.Effect>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 1. Header -->
+            <Border Grid.Row="0" Background="#1E3A8A" CornerRadius="14 14 0 0" Padding="22 15" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <materialDesign:PackIcon Kind="FileDocumentCheckOutline" Width="24" Height="24" Foreground="#93C5FD" VerticalAlignment="Center" Margin="0 0 10 0"/>
+                            <TextBlock Text="KIỂM TRA &amp; HIỆU CHỈNH DỮ LIỆU NHẬP TỪ PDF" FontFamily="{StaticResource AppHeadingFont}" FontSize="16.5" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                            <Border Background="#FEF3C7" CornerRadius="10" Padding="10 3" Margin="12 0 0 0" VerticalAlignment="Center">
+                                <TextBlock Text="Lưu ở trạng thái Nháp (Draft)" FontSize="11.5" FontWeight="Bold" Foreground="#B45309"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock x:Name="txtFileMeta" Text="" FontSize="12.5" Foreground="#DBEAFE" Margin="34 4 0 0"/>
+                    </StackPanel>
+
+                    <Button Grid.Column="1" Click="BtnClose_Click" Width="32" Height="32" Padding="0" Background="Transparent" BorderThickness="0"
+                            Style="{DynamicResource MaterialDesignToolButton}" Cursor="Hand">
+                        <materialDesign:PackIcon Kind="Close" Width="18" Height="18" Foreground="White"/>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- 2. Khu vực E: Cảnh báo & Lỗi bắt buộc -->
+            <Border x:Name="bdWarningsBanner" Grid.Row="1" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="0 0 0 1" Padding="20 10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <materialDesign:PackIcon x:Name="iconBanner" Kind="AlertCircleOutline" Width="22" Height="22" Foreground="#D97706" VerticalAlignment="Top" Margin="0 2 10 0"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock x:Name="txtWarningHeader" Text="Cần kiểm tra trước khi lưu" FontWeight="Bold" FontSize="13" Foreground="#92400E"/>
+                        <ItemsControl x:Name="icWarnings" Margin="0 4 0 0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Click="BtnWarningItem_Click" Tag="{Binding}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            Background="Transparent" BorderThickness="0" Padding="4 2" Margin="-4 1 0 1" Cursor="Hand"
+                                            ToolTip="Bấm để chuyển đến mục cần kiểm tra">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="warnRow" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="warnRow" Property="Background" Value="#FEF3C7"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding ActionHint}" FontSize="11.5" FontWeight="SemiBold"
+                                                       Foreground="#1D4ED8" Margin="12 0 4 0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding DisplayText}" FontSize="12" Foreground="{Binding TextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <TextBlock x:Name="txtBannerSummary" Grid.Column="2" VerticalAlignment="Center" FontSize="12" FontWeight="Bold" Foreground="#B45309" Margin="12 0 0 0"/>
+                </Grid>
+            </Border>
+
+            <!-- 3. Tab Bar -->
+            <Border Grid.Row="2" Background="White" BorderBrush="#E2E8F0" BorderThickness="0 0 0 1" Padding="20 10">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Background="#F1F5F9" CornerRadius="18" Padding="3">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="rbTabInfo" Style="{StaticResource ReviewTabPill}" Checked="Tab_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="InformationOutline" Width="16" Height="16" VerticalAlignment="Center" Margin="0 0 6 0"/>
+                                    <TextBlock Text="A. Thông tin chung" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="rbTabDates" Style="{StaticResource ReviewTabPill}" Checked="Tab_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="CalendarMultiple" Width="16" Height="16" VerticalAlignment="Center" Margin="0 0 6 0"/>
+                                    <TextBlock x:Name="txtTabDatesLabel" Text="B. Ngày trực (0)" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="rbTabAssignments" Style="{StaticResource ReviewTabPill}" IsChecked="True" Checked="Tab_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="AccountGroupOutline" Width="16" Height="16" VerticalAlignment="Center" Margin="0 0 6 0"/>
+                                    <TextBlock x:Name="txtTabAssignLabel" Text="C. Phân công cán bộ (0)" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="rbTabMatrix" Style="{StaticResource ReviewTabPill}" Checked="Tab_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="Grid" Width="16" Height="16" VerticalAlignment="Center" Margin="0 0 6 0"/>
+                                    <TextBlock Text="D. Ma trận lịch trực" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Text="Kiểm tra kỹ thông tin trích xuất trước khi bấm Lưu đợt lịch (Nháp)."
+                               FontSize="12" Foreground="#64748B" FontStyle="Italic"/>
+                </DockPanel>
+            </Border>
+
+            <!-- 4. Tab Contents -->
+            <Grid Grid.Row="3" Margin="18 14">
+                <!-- TAB A: THÔNG TIN ĐỢT LỊCH -->
+                <Border x:Name="panelInfo" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Visibility="Collapsed">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="26 22" MaxWidth="860" HorizontalAlignment="Left">
+                            <TextBlock Text="Tên đợt lịch trực *" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
+                            <TextBox x:Name="txtTitle" Style="{StaticResource ModernTextBox}" Height="40" Padding="12 0" Margin="0 0 0 14" TextChanged="InfoField_Changed"/>
+
+                            <Grid Margin="0 0 0 14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.4*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="1*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Loại lịch trực *" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
+                                    <ComboBox x:Name="cboScheduleType" Style="{StaticResource ModernComboBox}" Height="40">
+                                        <ComboBoxItem Content="Thứ 7"/>
+                                        <ComboBoxItem Content="Ngày lễ"/>
+                                        <ComboBoxItem Content="Tết"/>
+                                        <ComboBoxItem Content="Khác"/>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Tháng (nếu có)" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
+                                    <ComboBox x:Name="cboMonth" Style="{StaticResource ModernComboBox}" Height="40"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Năm *" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
+                                    <TextBox x:Name="txtYear" Style="{StaticResource ModernTextBox}" Height="40" Padding="12 0" MaxLength="4" TextChanged="InfoField_Changed"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0 0 0 14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Từ ngày (áp dụng)" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
+                                    <DatePicker x:Name="dpStartDate" Style="{DynamicResource MaterialDesignOutlinedDatePicker}"
+                                                helpers:DatePickerHelper.FixCalendarLocale="True"
+                                                materialDesign:HintAssist.IsFloating="False"
+                                                materialDesign:HintAssist.Hint="dd/MM/yyyy" Height="42" Padding="10 4"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Đến ngày (áp dụng)" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
+                                    <DatePicker x:Name="dpEndDate" Style="{DynamicResource MaterialDesignOutlinedDatePicker}"
+                                                helpers:DatePickerHelper.FixCalendarLocale="True"
+                                                materialDesign:HintAssist.IsFloating="False"
+                                                materialDesign:HintAssist.Hint="dd/MM/yyyy" Height="42" Padding="10 4"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0 0 0 14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="1.4*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal" Margin="0 0 0 6">
+                                        <TextBlock Text="Số thông báo" FontWeight="SemiBold" FontSize="13" Foreground="#334155"/>
+                                        <TextBlock x:Name="txtDocNumWarnTag" Text=" (Thiếu số!)" FontWeight="Bold" FontSize="12" Foreground="#D97706" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                    <TextBox x:Name="txtDocumentNumber" Style="{StaticResource ModernTextBox}" Height="40" Padding="12 0" TextChanged="InfoField_Changed"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Ngày ban hành" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
+                                    <DatePicker x:Name="dpDocumentDate" Style="{DynamicResource MaterialDesignOutlinedDatePicker}"
+                                                helpers:DatePickerHelper.FixCalendarLocale="True"
+                                                materialDesign:HintAssist.IsFloating="False"
+                                                materialDesign:HintAssist.Hint="dd/MM/yyyy" Height="42" Padding="10 4"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Đơn vị ban hành" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
+                                    <TextBox x:Name="txtIssuingUnit" Style="{StaticResource ModernTextBox}" Height="40" Padding="12 0"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Ghi chú" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
+                            <TextBox x:Name="txtNote" Style="{StaticResource ModernTextBox}" MinHeight="64" MaxHeight="110"
+                                     Padding="12 8" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- TAB B: DANH SÁCH NGÀY TRỰC -->
+                <Grid x:Name="panelDates" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14 12" Margin="0 0 0 12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="155"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="125"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="85"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="85"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Ngày trực *" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0 0 0 4"/>
+                                <DatePicker x:Name="dpDutyDate" Style="{DynamicResource MaterialDesignOutlinedDatePicker}"
+                                            helpers:DatePickerHelper.FixCalendarLocale="True"
+                                            materialDesign:HintAssist.IsFloating="False"
+                                            materialDesign:HintAssist.Hint="dd/MM/yyyy" Height="38" Padding="8 2"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Loại ngày *" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0 0 0 4"/>
+                                <ComboBox x:Name="cboDayType" Style="{StaticResource ModernComboBox}" Height="38">
+                                    <ComboBoxItem Content="Thứ 7"/>
+                                    <ComboBoxItem Content="Chủ nhật"/>
+                                    <ComboBoxItem Content="Ngày lễ"/>
+                                    <ComboBoxItem Content="Tết"/>
+                                    <ComboBoxItem Content="Khác"/>
+                                </ComboBox>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Từ giờ" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0 0 0 4"/>
+                                <TextBox x:Name="txtStartTime" Style="{StaticResource ModernTextBox}" Height="38" Padding="8 0"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="6">
+                                <TextBlock Text="Đến giờ" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0 0 0 4"/>
+                                <TextBox x:Name="txtEndTime" Style="{StaticResource ModernTextBox}" Height="38" Padding="8 0"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="8">
+                                <TextBlock Text="Ghi chú" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0 0 0 4"/>
+                                <TextBox x:Name="txtDateNote" Style="{StaticResource ModernTextBox}" Height="38" Padding="10 0"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="10" Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <Button Click="BtnSaveDate_Click" Style="{DynamicResource MaterialDesignRaisedButton}"
+                                        Background="#1D4ED8" BorderBrush="#1D4ED8" Foreground="White"
+                                        Height="38" Padding="14 0" materialDesign:ButtonAssist.CornerRadius="19" Cursor="Hand">
+                                    <TextBlock x:Name="txtSaveDateBtn" Text="Thêm ngày" FontWeight="Bold" FontSize="12.5"/>
+                                </Button>
+                                <Button x:Name="btnCancelEditDate" Click="BtnCancelEditDate_Click" Style="{DynamicResource MaterialDesignOutlinedButton}"
+                                        Height="38" Padding="10 0" Margin="6 0 0 0" BorderBrush="#CBD5E1" Foreground="#64748B"
+                                        materialDesign:ButtonAssist.CornerRadius="19" Visibility="Collapsed">
+                                    <TextBlock Text="Hủy" FontSize="12"/>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                        <DataGrid x:Name="dgDates" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                  SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="#F1F5F9" HorizontalScrollBarVisibility="Auto"
+                                  RowHeight="44" Background="White" BorderThickness="0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="STT" Binding="{Binding SortOrder}" Width="55">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="NGÀY TRỰC" Binding="{Binding DateText}" Width="125">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="THỨ" Binding="{Binding DayOfWeekVi}" Width="100">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="LOẠI NGÀY" Binding="{Binding DayType}" Width="110">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="Foreground" Value="#1D4ED8"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="GIỜ BẮT ĐẦU" Binding="{Binding StartTime}" Width="105">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="GIỜ KẾT THÚC" Binding="{Binding EndTime}" Width="105">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="GHI CHÚ" Binding="{Binding Note}" Width="*">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTemplateColumn Header="THAO TÁC" Width="95">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <Button Click="BtnEditDateRow_Click" Tag="{Binding TempId}" Style="{StaticResource ActionBtnView}" ToolTip="Sửa ngày">
+                                                    <materialDesign:PackIcon Kind="Pencil" Width="16" Height="16" Foreground="#1D4ED8"/>
+                                                </Button>
+                                                <Button Click="BtnDeleteDateRow_Click" Tag="{Binding TempId}" Style="{StaticResource ActionBtnView}" ToolTip="Xóa ngày">
+                                                    <materialDesign:PackIcon Kind="Delete" Width="16" Height="16" Foreground="#DC2626"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+
+                <!-- TAB C: DANH SÁCH PHÂN CÔNG CÁN BỘ -->
+                <Grid x:Name="panelAssignments">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14 10" Margin="0 0 0 12">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                <Button Click="BtnAddFromPersonnel_Click" Style="{DynamicResource MaterialDesignRaisedButton}"
+                                        Background="#1D4ED8" BorderBrush="#1D4ED8" Foreground="White"
+                                        Height="36" Padding="14 0" Margin="0 0 8 0" materialDesign:ButtonAssist.CornerRadius="18" Cursor="Hand">
+                                    <StackPanel Orientation="Horizontal">
+                                        <materialDesign:PackIcon Kind="AccountPlusOutline" Width="16" Height="16" VerticalAlignment="Center" Margin="0 0 6 0"/>
+                                        <TextBlock Text="Chọn từ hồ sơ" FontWeight="Bold" FontSize="12.5" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Click="BtnAddManualItem_Click" Style="{DynamicResource MaterialDesignOutlinedButton}"
+                                        BorderBrush="#0F766E" Foreground="#0F766E"
+                                        Height="36" Padding="14 0" Margin="0 0 8 0" materialDesign:ButtonAssist.CornerRadius="18" Cursor="Hand">
+                                    <StackPanel Orientation="Horizontal">
+                                        <materialDesign:PackIcon Kind="PlaylistPlus" Width="16" Height="16" VerticalAlignment="Center" Margin="0 0 6 0"/>
+                                        <TextBlock Text="Thêm dòng thủ công" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Click="BtnExactMatchPersonnel_Click" Style="{DynamicResource MaterialDesignOutlinedButton}"
+                                        BorderBrush="#7C3AED" Foreground="#7C3AED"
+                                        Height="36" Padding="14 0" materialDesign:ButtonAssist.CornerRadius="18" Cursor="Hand"
+                                        ToolTip="Chỉ tự động liên kết các dòng trùng chính xác 100% họ tên với duy nhất 1 cán bộ đang công tác">
+                                    <StackPanel Orientation="Horizontal">
+                                        <materialDesign:PackIcon Kind="AccountCheckOutline" Width="16" Height="16" VerticalAlignment="Center" Margin="0 0 6 0"/>
+                                        <TextBlock Text="Khớp hồ sơ (trùng tên 100%)" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <TextBlock x:Name="txtAssignStats" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       FontSize="12" FontWeight="SemiBold" Foreground="#475569"/>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Row="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                        <DataGrid x:Name="dgAssignments" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                  SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="#F1F5F9" HorizontalScrollBarVisibility="Auto"
+                                  MinRowHeight="48" Background="White" BorderThickness="0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="STT" Binding="{Binding STT}" Width="46">
+                                    <DataGridTextColumn.HeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
+                                            <Setter Property="Padding" Value="4 0"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                                        </Style>
+                                    </DataGridTextColumn.HeaderStyle>
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="Foreground" Value="#64748B"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="HỌ TÊN" Binding="{Binding FullName}" Width="1.25*" MinWidth="135">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                            <Setter Property="Padding" Value="0 4"/>
+                                            <Setter Property="ToolTip" Value="{Binding FullName}"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="CHỨC VỤ" Binding="{Binding PositionDisplay}" Width="1.1*" MinWidth="115">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                            <Setter Property="Padding" Value="0 4"/>
+                                            <Setter Property="ToolTip" Value="{Binding PositionDisplay}"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="BỘ PHẬN" Binding="{Binding DepartmentDisplay}" Width="1.2*" MinWidth="125">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                            <Setter Property="Padding" Value="0 4"/>
+                                            <Setter Property="ToolTip" Value="{Binding DepartmentDisplay}"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="NỘI DUNG CÔNG VIỆC" Binding="{Binding DutyContentDisplay}" Width="1.8*" MinWidth="175">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                            <Setter Property="Padding" Value="0 4"/>
+                                            <Setter Property="ToolTip" Value="{Binding DutyContentDisplay}"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTemplateColumn Header="NGÀY TRỰC" Width="140" MinWidth="125">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ItemsControl ItemsSource="{Binding AssignedDateBadges}" VerticalAlignment="Center" Margin="0 4"
+                                                          ToolTip="{Binding AssignedDatesFullTooltip}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{Binding DataContext.DatesBadgeBg, RelativeSource={RelativeSource AncestorType=DataGridRow}}"
+                                                                CornerRadius="6" Padding="7 2" Margin="0 2 4 2">
+                                                            <TextBlock Text="{Binding}" FontSize="11.5" FontWeight="SemiBold"
+                                                                       Foreground="{Binding DataContext.DatesBadgeFg, RelativeSource={RelativeSource AncestorType=DataGridRow}}"/>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="LIÊN KẾT HỒ SƠ" Width="168" MinWidth="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center" Margin="0 4" ToolTip="{Binding MatchTooltip}">
+                                                <Border Background="{Binding MatchBg}" CornerRadius="8" Padding="8 3" HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding MatchText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{Binding MatchFg}" TextWrapping="Wrap"/>
+                                                </Border>
+                                                <StackPanel Visibility="{Binding SuggestionVisibility}" Margin="0 4 0 0">
+                                                    <TextBlock Text="{Binding SuggestionLabel}" FontSize="11" FontWeight="SemiBold" Foreground="#1D4ED8" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding SuggestionSubLabel}" FontSize="10.5" Foreground="#64748B" TextWrapping="Wrap"/>
+                                                    <Button Click="BtnConfirmSuggestedPersonnel_Click" Tag="{Binding Index}"
+                                                            HorizontalAlignment="Left" Margin="0 3 0 0" Padding="8 2" Height="22"
+                                                            Background="#DBEAFE" BorderBrush="#93C5FD" BorderThickness="1" Cursor="Hand"
+                                                            ToolTip="Xác nhận liên kết với cán bộ được đề xuất">
+                                                        <TextBlock Text="Xác nhận liên kết" FontSize="10.5" FontWeight="Bold" Foreground="#1D4ED8"/>
+                                                    </Button>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="CẢNH BÁO" Binding="{Binding WarningText}" Width="100" MinWidth="88">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="Foreground" Value="#D97706"/>
+                                            <Setter Property="FontSize" Value="11.5"/>
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                            <Setter Property="Padding" Value="0 4"/>
+                                            <Setter Property="ToolTip" Value="{Binding WarningText}"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTemplateColumn Header="THAO TÁC" Width="116" MinWidth="112">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <Button Click="BtnEditAssignment_Click" Tag="{Binding Index}" Style="{StaticResource ActionBtnView}" Width="26" Height="26" Margin="1 0" ToolTip="Sửa thông tin &amp; ngày trực">
+                                                    <materialDesign:PackIcon Kind="Pencil" Width="15" Height="15" Foreground="#1D4ED8"/>
+                                                </Button>
+                                                <Button Click="BtnLinkPersonnelRow_Click" Tag="{Binding Index}" Style="{StaticResource ActionBtnView}" Width="26" Height="26" Margin="1 0" ToolTip="Tìm &amp; chọn liên kết hồ sơ Personnel">
+                                                    <materialDesign:PackIcon Kind="AccountSearchOutline" Width="15" Height="15" Foreground="#0F766E"/>
+                                                </Button>
+                                                <Button Click="BtnUnlinkPersonnelRow_Click" Tag="{Binding Index}" Visibility="{Binding UnlinkBtnVisibility}" Style="{StaticResource ActionBtnView}" Width="26" Height="26" Margin="1 0" ToolTip="Gỡ liên kết hồ sơ (giữ nguyên snapshot)">
+                                                    <materialDesign:PackIcon Kind="LinkOff" Width="15" Height="15" Foreground="#D97706"/>
+                                                </Button>
+                                                <Button Click="BtnDeleteAssignment_Click" Tag="{Binding Index}" Style="{StaticResource ActionBtnView}" Width="26" Height="26" Margin="1 0" ToolTip="Xóa dòng">
+                                                    <materialDesign:PackIcon Kind="Delete" Width="15" Height="15" Foreground="#DC2626"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+
+                <!-- TAB D: MA TRẬN PHÂN CÔNG TRỰC -->
+                <Grid x:Name="panelMatrix" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="10" Padding="14 10" Margin="0 0 0 12">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                <materialDesign:PackIcon Kind="Grid" Width="18" Height="18" Foreground="#1D4ED8" VerticalAlignment="Center" Margin="0 0 8 0"/>
+                                <TextBlock Text="Ma trận xem trước (Hàng: Cán bộ • Cột: Ngày trực). Bấm trực tiếp vào ô để bật/tắt dấu X trước khi lưu."
+                                           FontSize="12.5" Foreground="#1E40AF" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock x:Name="txtMatrixSummary" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       FontSize="12" Foreground="#1D4ED8" FontWeight="Bold"/>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Row="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                        <DataGrid x:Name="dgMatrix" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                  SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="All"
+                                  HorizontalGridLinesBrush="#E2E8F0" VerticalGridLinesBrush="#E2E8F0"
+                                  HorizontalScrollBarVisibility="Auto" FrozenColumnCount="2"
+                                  RowHeight="42" Background="White" BorderThickness="0"/>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- 5. Footer -->
+            <Border Grid.Row="4" Background="White" BorderBrush="#E2E8F0" BorderThickness="0 1 0 0" CornerRadius="0 0 14 14" Padding="20 12">
+                <DockPanel>
+                    <TextBlock x:Name="txtFooterSummary" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12.5" Foreground="#475569"/>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Hủy bỏ" Click="BtnClose_Click" Style="{DynamicResource MaterialDesignOutlinedButton}"
+                                Height="38" Padding="18 0" Margin="0 0 10 0" BorderBrush="#CBD5E1" Foreground="#475569"
+                                materialDesign:ButtonAssist.CornerRadius="19" Cursor="Hand"/>
+                        <Button x:Name="btnSaveDraft" Click="BtnSaveDraft_Click" Style="{DynamicResource MaterialDesignRaisedButton}"
+                                Background="#1D4ED8" BorderBrush="#1D4ED8" Foreground="White"
+                                Height="38" Padding="22 0" materialDesign:ButtonAssist.CornerRadius="19" Cursor="Hand">
+                            <StackPanel Orientation="Horizontal">
+                                <materialDesign:PackIcon Kind="ContentSaveOutline" Width="17" Height="17" VerticalAlignment="Center" Margin="0 0 8 0"/>
+                                <TextBlock Text="Lưu đợt lịch (Nháp)" FontWeight="Bold" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

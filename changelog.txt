@@ -1,3 +1,13 @@
+## v1.6.9.0 — 2026-12-07
+- [Bảo vệ Dữ liệu & Đồng bộ CSDL Google Drive An toàn Tuyệt đối (Atomic Lifecycle & Recovery)]:
+    + Chuẩn hóa đồng bộ vòng đời ứng dụng (App Lifecycle Coordinator): Mọi thao tác đóng ứng dụng, Đăng xuất, Thoát từ màn hình Đăng nhập và Tải cập nhật đều đi qua điều phối thống nhất, chờ các tác vụ SQLite/Google Drive đang chạy hoàn tất (quiesce) trước khi thoát hoặc khởi động lại.
+    + Chống ghi đè và mất dữ liệu: Tự động kiểm tra xung đột Google Drive trước khi đẩy lên khi đóng ứng dụng hoặc đăng xuất; không đặt lại trạng thái Dirty khi bỏ qua đẩy lên hoặc khi đẩy thất bại; giữ nguyên cơ chế Fail-Closed bảo vệ file cứu hộ khi phát hiện sự cố bất thường.
+    + Nâng cấp Sao lưu & Phục hồi Cục bộ: Sao lưu thủ công, sao lưu trước cập nhật và phục hồi từ file sao lưu cục bộ đều khóa CSDL nhất quán (Exclusive DB Barrier + Checkpoint WAL + Flush xuống đĩa), tích hợp journal khôi phục khi mất điện/tắt ngang và tự động khởi động lại an toàn.
+- [Cảnh báo Nhân sự Sắp Nghỉ Hưu trước 1 Năm]:
+    + Mở rộng ngưỡng cảnh báo nghỉ hưu lên trước 1 năm kể từ ngày hiện tại và tự động hiển thị danh sách nhân sự sắp nghỉ hưu mỗi khi mở ứng dụng.
+- [Sửa Lỗi Sắp Xếp Quá Trình Công Tác (Tab Thời gian giữ vị trí công tác)]:
+    + Sắp xếp danh sách quá trình công tác và bản tổng hợp theo đúng thứ tự thời gian thực tế (`Từ ngày` / `Đến ngày`, hỗ trợ đầy đủ `dd/MM/yyyy`, `MM/yyyy`, `yyyy` và `Hiện nay`) thay vì thứ tự nhập trước/sau.
+
 ## v1.6.8.0 — 2026-11-07
 - [Phân quyền Vai trò Chi tiết (Granular Dynamic RBAC)]:
     + Tách biệt độc lập quyền Nhập Excel và Xuất Excel cho từng phân hệ nghiệp vụ:

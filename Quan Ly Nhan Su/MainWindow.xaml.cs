@@ -1,27 +1,7 @@
 using System;
-
-
-
-
-
-
-
 using System.Collections.Generic;
-
-
-
-
-
-
-
 using System.Linq;
-
-
-
-
-
-
-
+using System.Threading;
 using System.Windows;
 
 
@@ -183,6 +163,7 @@ namespace TaxPersonnelManagement
 
 
         private DutyAssignmentView? _dutyAssignmentCache;
+        private DutyScheduleView? _dutyScheduleCache;
 
 
 
@@ -583,14 +564,7 @@ namespace TaxPersonnelManagement
 
 
                     // Tự động kiểm tra bản cập nhật CSDL trên Google Drive khi mở app
-
-
-
-
-
-
-
-                    _ = CheckGoogleDriveStartupSyncAsync();
+                    App.TryRegisterStartupSyncTask(ct => CheckGoogleDriveStartupSyncAsync(ct));
 
 
 
@@ -639,14 +613,9 @@ namespace TaxPersonnelManagement
 
 
         private bool _isClosingHandled = false;
-
-
-
-
-
-
-
+        private bool _allowCloseForCoordinator = false;
         private bool _isLoggingOut = false;
+        private bool _isLogoutInProgress = false;
 
 
 
@@ -694,314 +663,48 @@ namespace TaxPersonnelManagement
 
 
 
-        private async System.Threading.Tasks.Task CheckGoogleDriveStartupSyncAsync()
-
-
-
-
-
-
-
+        private async System.Threading.Tasks.Task CheckGoogleDriveStartupSyncAsync(CancellationToken cancellationToken = default)
         {
-
-
-
-
-
-
-
             try
-
-
-
-
-
-
-
             {
-
-
-
-
-
-
-
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!App.DriveSync.HasSavedToken()) return;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                 if (!App.DriveSync.IsConnected)
-
-
-
-
-
-
-
                 {
-
-
-
-
-
-
-
-                    bool connected = await App.DriveSync.TryLoadSavedTokenAsync();
-
-
-
-
-
-
-
+                    bool connected = await App.DriveSync.TryLoadSavedTokenAsync(cancellationToken);
                     if (!connected) return;
-
-
-
-
-
-
-
                 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                var cloudInfo = await App.DriveSync.GetCloudFileInfoAsync();
-
-
-
-
-
-
-
+                var cloudInfo = await App.DriveSync.GetCloudFileInfoAsync(cancellationToken);
                 if (cloudInfo == null || !cloudInfo.ModifiedTime.HasValue) return;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
                 App.DriveSync.InitialCloudModifiedTime = cloudInfo.ModifiedTime;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                 if (App.DriveSync.ShouldPromptStartupDownload(cloudInfo, out string reason))
-
-
-
-
-
-
-
                 {
-
-
-
-
-
-
-
+                    cancellationToken.ThrowIfCancellationRequested();
                     var localTime = App.DriveSync.GetLocalDbLastWriteTime();
-
-
-
-
-
-
-
                     string message = $"Phát hiện bản sao lưu trên Google Drive MỚI HƠN dữ liệu trên máy này:\n\n" +
-
-
-
-
-
-
-
                                      $"• Trên Google Drive: {cloudInfo.ModifiedTime.Value:dd/MM/yyyy HH:mm:ss}\n" +
-
-
-
-
-
-
-
                                      $"• Trên máy tính này: {localTime?.ToString("dd/MM/yyyy HH:mm:ss") ?? "Không rõ"}\n\n" +
-
-
-
-
-
-
-
                                      $"Bạn có muốn tải dữ liệu mới nhất từ Google Drive về máy không?";
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                     var confirmWin = new ConfirmWindow(message, "Đồng Bộ Dữ Liệu Từ Google Drive");
-
-
-
-
-
-
-
                     confirmWin.Owner = this;
-
-
-
-
-
-
-
                     if (confirmWin.ShowDialog() == true)
-
-
-
-
-
-
-
                     {
-
-
-
-
-
-
-
+                        cancellationToken.ThrowIfCancellationRequested();
                         var syncDialog = new SyncOnCloseWindow();
-
-
-
-
-
-
-
                         syncDialog.Owner = this;
-
-
-
-
-
-
-
                         syncDialog.Show();
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                         try
-
-
-
-
-
-
-
                         {
-
-
-
-
-
-
-
-                            bool pullSuccess = await App.DriveSync.PullAsync();
-
-
-
-
-
-
-
+                            var pullRes = await App.DriveSync.PullAndSealForRestartAsync(cancellationToken);
                             syncDialog.Close();
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                            if (pullSuccess)
+                            if (App.IsPullReadyForRestart(pullRes))
                             {
-                                App.IsDataDirty = false;
-
                                 var successWin = new SuccessWindow(
                                     "Đã tải và cập nhật dữ liệu mới nhất từ Google Drive thành công!\nỨng dụng sẽ tự động khởi động lại để áp dụng dữ liệu mới.",
                                     "Đồng Bộ Thành Công"
@@ -1009,189 +712,59 @@ namespace TaxPersonnelManagement
                                 successWin.Owner = this;
                                 successWin.ShowDialog();
 
-                                // Tự động khởi động lại ứng dụng
-                                var exePath = Environment.ProcessPath ?? System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
-                                if (!string.IsNullOrEmpty(exePath))
-                                {
-                                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                                    {
-                                        FileName = exePath,
-                                        UseShellExecute = true
-                                    });
-                                }
-                                Application.Current.Shutdown();
+                                await App.RequestCoordinatedShutdownAsync(
+                                    App.ShutdownReason.RestartAfterPull,
+                                    exitCode: 0,
+                                    restart: App.RestartRequest.CurrentExecutable(),
+                                    hooks: null,
+                                    cancellationToken: CancellationToken.None);
                                 return;
                             }
-                            else
+                            else if (pullRes.IsSuccess && !pullRes.RestartGateSealed)
+                            {
+                                this.IsEnabled = false;
+                                _isClosingHandled = true;
+                                DbSyncCoordinator.SealSharedAccessForShutdown();
+                                var warnWin = new WarningWindow(
+                                    "Đã tải dữ liệu mới nhưng không thể khóa Restart Gate an toàn. Ứng dụng sẽ đóng lại để bảo vệ dữ liệu.",
+                                    "Cảnh Báo An Toàn");
+                                warnWin.Owner = this;
+                                warnWin.ShowDialog();
+                                await App.RequestCoordinatedShutdownAsync(App.ShutdownReason.NormalCloseWithoutPush);
+                                return;
+                            }
+                            else if (pullRes.Status != PullStatus.Cancelled)
                             {
                                 var warnWin = new WarningWindow("Không thể tải dữ liệu từ Google Drive. Vui lòng thử lại sau!", "Lỗi Đồng Bộ");
-
-
-
-
-
-
-
                                 warnWin.Owner = this;
-
-
-
-
-
-
-
                                 warnWin.ShowDialog();
-
-
-
-
-
-
-
                             }
-
-
-
-
-
-
-
                         }
-
-
-
-
-
-
-
-                        catch (Exception ex)
-
-
-
-
-
-
-
+                        catch (OperationCanceledException)
                         {
-
-
-
-
-
-
-
-                            syncDialog.Close();
-
-
-
-
-
-
-
-                            App.DebugLog($"Pull on startup error: {ex.Message}");
-
-
-
-
-
-
-
+                            try { syncDialog.Close(); } catch { }
+                            App.DebugLog("Startup sync pull cancelled before Phase 2.");
                         }
-
-
-
-
-
-
-
+                        catch (Exception ex)
+                        {
+                            try { syncDialog.Close(); } catch { }
+                            App.DebugLog($"Pull on startup error: {ex.Message}");
+                        }
                     }
-
-
-
-
-
-
-
                 }
-
-
-
-
-
-
-
                 else
-
-
-
-
-
-
-
                 {
-
-
-
-
-
-
-
                     App.DebugLog($"Startup sync check: Skipped download prompt ({reason}).");
-
-
-
-
-
-
-
                 }
-
-
-
-
-
-
-
             }
-
-
-
-
-
-
-
-            catch (Exception ex)
-
-
-
-
-
-
-
+            catch (OperationCanceledException)
             {
-
-
-
-
-
-
-
-                App.DebugLog($"CheckGoogleDriveStartupSyncAsync error: {ex.Message}");
-
-
-
-
-
-
-
+                App.DebugLog("CheckGoogleDriveStartupSyncAsync cancelled.");
             }
-
-
-
-
-
-
-
+            catch (Exception ex)
+            {
+                App.DebugLog($"CheckGoogleDriveStartupSyncAsync error: {ex.Message}");
+            }
         }
 
 
@@ -1976,14 +1549,6 @@ namespace TaxPersonnelManagement
 
 
 
-                const int RetirementAlertDays  = 90;
-
-
-
-
-
-
-
                 const int AppointmentAlertDays = 90;
 
 
@@ -2424,7 +1989,8 @@ namespace TaxPersonnelManagement
 
 
 
-                            if (days >= 0 && days <= RetirementAlertDays)
+                            var oneYearLater = today.AddYears(1);
+                            if (retDate >= today && retDate <= oneYearLater)
 
 
 
@@ -2896,822 +2462,130 @@ namespace TaxPersonnelManagement
 
 
 
-        protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
-
-
-
-
-
-
-
+        /// <summary>
+        /// Kiểm tra xung đột Google Drive trước khi Push khi đóng app hoặc đăng xuất.
+        /// Trả về true nếu cần BỎ QUA Final Push (lỗi preflight hoặc người dùng từ chối ghi đè).
+        /// </summary>
+        private async System.Threading.Tasks.Task<bool> PreflightCloudConflictShouldSkipPushAsync()
         {
+            if (DbSyncCoordinator.IsFailClosed || !App.IsDataDirty || !App.DriveSync.HasSavedToken())
+                return false;
 
-
-
-
-
-
-
-            if (!_isClosingHandled && App.DriveSync.HasSavedToken())
-
-
-
-
-
-
-
+            try
             {
-
-
-
-
-
-
-
-                // 1. Nếu người dùng chỉ mở app xem, không sửa bất kỳ dữ liệu nào -> BỎ QUA PUSH để tránh ghi đè dữ liệu mới trên Drive
-
-
-
-
-
-
-
-                if (!App.IsDataDirty)
-
-
-
-
-
-
-
+                if (!App.DriveSync.IsConnected)
                 {
-
-
-
-
-
-
-
-                    App.DebugLog("OnClosing: IsDataDirty is false. Skipping auto-push to Google Drive to preserve cloud data.");
-
-
-
-
-
-
-
-                    base.OnClosing(e);
-
-
-
-
-
-
-
-                    return;
-
-
-
-
-
-
-
-                }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                // 2. Có thay đổi dữ liệu -> Tạm dừng đóng để xử lý đồng bộ
-
-
-
-
-
-
-
-                e.Cancel = true;
-
-
-
-
-
-
-
-                _isClosingHandled = true;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                try
-
-
-
-
-
-
-
-                {
-
-
-
-
-
-
-
-                    if (!App.DriveSync.IsConnected)
-
-
-
-
-
-
-
+                    bool connected = await App.DriveSync.TryLoadSavedTokenAsync();
+                    if (!connected)
                     {
-
-
-
-
-
-
-
-                        await App.DriveSync.TryLoadSavedTokenAsync();
-
-
-
-
-
-
-
+                        App.DebugLog("PreflightCloudConflict: TryLoadSavedTokenAsync returned false; skipping push to protect cloud data.");
+                        return true;
                     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                    if (App.DriveSync.IsConnected)
-
-
-
-
-
-
-
-                    {
-
-
-
-
-
-
-
-                        // Kiểm tra xung đột: Drive có bị ai khác sửa trong lúc phiên làm việc này đang mở không?
-
-
-
-
-
-
-
-                        var cloudInfo = await App.DriveSync.GetCloudFileInfoAsync();
-
-
-
-
-
-
-
-                        var initialCloudTime = App.DriveSync.InitialCloudModifiedTime;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                        bool hasConflict = false;
-
-
-
-
-
-
-
-                        if (cloudInfo?.ModifiedTime.HasValue == true && initialCloudTime.HasValue)
-
-
-
-
-
-
-
-                        {
-
-
-
-
-
-
-
-                            // Nếu Drive bị sửa đổi trong lúc phiên này đang mở (mới hơn thời điểm mở app ít nhất 10 giây)
-
-
-
-
-
-
-
-                            if (cloudInfo.ModifiedTime.Value > initialCloudTime.Value.AddSeconds(10))
-
-
-
-
-
-
-
-                            {
-
-
-
-
-
-
-
-                                hasConflict = true;
-
-
-
-
-
-
-
-                            }
-
-
-
-
-
-
-
-                        }
-
-
-
-
-
-
-
-                        else if (cloudInfo?.ModifiedTime.HasValue == true && !initialCloudTime.HasValue)
-
-
-
-
-
-
-
-                        {
-
-
-
-
-
-
-
-                            // Fallback nếu lúc mở app chưa lấy được cloudInfo: so sánh với SessionStartTime
-
-
-
-
-
-
-
-                            if (cloudInfo.ModifiedTime.Value > App.SessionStartTime.AddMinutes(2))
-
-
-
-
-
-
-
-                            {
-
-
-
-
-
-
-
-                                hasConflict = true;
-
-
-
-
-
-
-
-                            }
-
-
-
-
-
-
-
-                        }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                        if (hasConflict)
-
-
-
-
-
-
-
-                        {
-
-
-
-
-
-
-
-                            string message = $"CẢNH BÁO XUNG ĐỘT DỮ LIỆU!\n\n" +
-
-
-
-
-
-
-
-                                             $"Dữ liệu trên Google Drive đã được cập nhật từ máy khác vào lúc: {cloudInfo?.ModifiedTime:dd/MM/yyyy HH:mm:ss}.\n\n" +
-
-
-
-
-
-
-
-                                             $"Nếu tiếp tục đẩy lên, bạn sẽ GHI ĐÈ và làm mất dữ liệu đó.\n\n" +
-
-
-
-
-
-
-
-                                             $"Bạn có chắc chắn muốn đẩy dữ liệu từ máy này lên Google Drive không?";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                            var confirm = new ConfirmWindow(message, "Cảnh Báo Ghi Đè Dữ Liệu");
-
-
-
-
-
-
-
-                            confirm.Owner = this;
-
-
-
-
-
-
-
-                            if (confirm.ShowDialog() != true)
-
-
-
-
-
-
-
-                            {
-
-
-
-
-
-
-
-                                // Người dùng hủy -> Không đẩy lên, đóng app
-
-
-
-
-
-
-
-                                this.Close();
-
-
-
-
-
-
-
-                                return;
-
-
-
-
-
-
-
-                            }
-
-
-
-
-
-
-
-                        }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                        // Tiến hành Push
-
-
-
-
-
-
-
-                        var syncDialog = new SyncOnCloseWindow();
-
-
-
-
-
-
-
-                        syncDialog.Owner = this;
-
-
-
-
-
-
-
-                        syncDialog.Show();
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                        try
-
-
-
-
-
-
-
-                        {
-
-
-
-
-
-
-
-                            App.DebugLog("OnClosing: Starting PushAsync...");
-
-
-
-
-
-
-
-                            var pushTask = App.DriveSync.PushAsync();
-
-
-
-
-
-
-
-                            var completedTask = await System.Threading.Tasks.Task.WhenAny(pushTask, System.Threading.Tasks.Task.Delay(60000));
-
-
-
-
-
-
-
-                            if (completedTask == pushTask)
-
-
-
-
-
-
-
-                            {
-
-
-
-
-
-
-
-                                bool pushSuccess = await pushTask;
-
-
-
-
-
-
-
-                                App.DebugLog($"OnClosing: PushAsync finished. Result = {pushSuccess}");
-
-
-
-
-
-
-
-                            }
-
-
-
-
-
-
-
-                            else
-
-
-
-
-
-
-
-                            {
-
-
-
-
-
-
-
-                                App.DebugLog("OnClosing: PushAsync TIMED OUT after 60s.");
-
-
-
-
-
-
-
-                            }
-
-
-
-
-
-
-
-                        }
-
-
-
-
-
-
-
-                        finally
-
-
-
-
-
-
-
-                        {
-
-
-
-
-
-
-
-                            syncDialog.Close();
-
-
-
-
-
-
-
-                        }
-
-
-
-
-
-
-
-                    }
-
-
-
-
-
-
-
                 }
 
-
-
-
-
-
-
-                catch (Exception ex)
-
-
-
-
-
-
-
+                var lookup = await App.DriveSync.LookupCloudBackupAsync();
+                if (lookup.Status == CloudLookupStatus.RequestFailed)
                 {
-
-
-
-
-
-
-
-                    App.DebugLog($"OnClosing sync error: {ex.Message}");
-
-
-
-
-
-
-
+                    App.DebugLog($"PreflightCloudConflict: Cloud lookup failed ({lookup.ErrorMessage}); skipping push to preserve Dirty.");
+                    return true;
                 }
 
+                if (lookup.Status == CloudLookupStatus.ConfirmedNotFound)
+                    return false;
 
+                var cloudInfo = lookup.File;
+                var initialCloudTime = App.DriveSync.InitialCloudModifiedTime;
+                bool hasConflict = false;
 
-
-
-
-
-                finally
-
-
-
-
-
-
-
+                if (cloudInfo?.ModifiedTime.HasValue == true && initialCloudTime.HasValue)
                 {
-
-
-
-
-
-
-
-                    this.Close(); // Tiếp tục đóng ứng dụng
-
-
-
-
-
-
-
+                    if (cloudInfo.ModifiedTime.Value > initialCloudTime.Value.AddSeconds(10))
+                        hasConflict = true;
+                }
+                else if (cloudInfo?.ModifiedTime.HasValue == true && !initialCloudTime.HasValue)
+                {
+                    if (cloudInfo.ModifiedTime.Value > App.SessionStartTime.AddMinutes(2))
+                        hasConflict = true;
                 }
 
+                if (hasConflict)
+                {
+                    string message = $"CẢNH BÁO XUNG ĐỘT DỮ LIỆU!\n\n" +
+                                     $"Dữ liệu trên Google Drive đã được cập nhật từ máy khác vào lúc: {cloudInfo?.ModifiedTime:dd/MM/yyyy HH:mm:ss}.\n\n" +
+                                     $"Nếu tiếp tục đẩy lên, bạn sẽ GHI ĐÈ và làm mất dữ liệu đó.\n\n" +
+                                     $"Bạn có chắc chắn muốn đẩy dữ liệu từ máy này lên Google Drive không?";
 
+                    var confirm = new ConfirmWindow(message, "Cảnh Báo Ghi Đè Dữ Liệu");
+                    confirm.Owner = this;
+                    if (confirm.ShowDialog() != true)
+                        return true;
+                }
 
+                return false;
+            }
+            catch (Exception ex)
+            {
+                App.DebugLog($"PreflightCloudConflict error: {ex.Message}; skipping push to preserve Dirty.");
+                return true;
+            }
+        }
 
-
-
-
+        protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            if (_allowCloseForCoordinator || _isLoggingOut)
+            {
+                base.OnClosing(e);
                 return;
-
-
-
-
-
-
-
             }
 
+            e.Cancel = true;
 
+            if (_isClosingHandled)
+                return;
 
+            _isClosingHandled = true;
+            this.IsEnabled = false;
 
+            SyncOnCloseWindow? syncDialog = null;
+            try
+            {
+                bool skipPush = await PreflightCloudConflictShouldSkipPushAsync();
+                var reason = skipPush ? App.ShutdownReason.NormalCloseWithoutPush : App.ShutdownReason.NormalClose;
 
+                if (!skipPush && !DbSyncCoordinator.IsFailClosed && App.IsDataDirty && App.DriveSync.HasSavedToken())
+                {
+                    syncDialog = new SyncOnCloseWindow();
+                    syncDialog.Owner = this;
+                    syncDialog.Show();
+                }
 
+                var result = await App.RequestCoordinatedShutdownAsync(reason);
+                try { syncDialog?.Close(); } catch { }
 
+                if (result.Succeeded)
+                {
+                    _allowCloseForCoordinator = true;
+                    return;
+                }
 
-
-
-
-
-
-
-
-            base.OnClosing(e);
-
-
-
-
-
-
-
+                _isClosingHandled = false;
+                this.IsEnabled = true;
+                var warn = new WarningWindow(
+                    $"Không thể đóng ứng dụng an toàn lúc này vì cơ sở dữ liệu chưa hoàn tất đồng bộ/đóng phiên.\n\nChi tiết: {result.Message}",
+                    "Chưa Thể Đóng Ứng Dụng");
+                warn.Owner = this;
+                warn.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                try { syncDialog?.Close(); } catch { }
+                App.DebugLog($"OnClosing coordinated shutdown error: {ex.Message}");
+                _isClosingHandled = false;
+                this.IsEnabled = true;
+                var warn = new WarningWindow($"Lỗi khi đóng ứng dụng: {ex.Message}", "Lỗi");
+                warn.Owner = this;
+                warn.ShowDialog();
+            }
         }
 
 
@@ -5377,6 +4251,7 @@ namespace TaxPersonnelManagement
 
 
             _dutyAssignmentCache = null;
+            _dutyScheduleCache = null;
 
 
 
@@ -6034,6 +4909,15 @@ namespace TaxPersonnelManagement
 
         }
 
+        private void NavigateDutySchedule(object sender, RoutedEventArgs e)
+        {
+            if (!PermissionService.CheckPermissionOrAlert(this, PermissionRegistry.Menu_DutySchedule, "Truy cập Lịch trực cơ quan")) return;
+            if (_activeMenuButton == btnDutySchedule && _currentView == _dutyScheduleCache) return;
+            UpdateMenuState(btnDutySchedule);
+            _dutyScheduleCache ??= new DutyScheduleView();
+            ShowView(_dutyScheduleCache);
+        }
+
 
 
 
@@ -6553,6 +5437,7 @@ namespace TaxPersonnelManagement
 
 
             btnDutyAssignment.Visibility = PermissionService.HasPermission(PermissionRegistry.Menu_DutyAssignment) ? Visibility.Visible : Visibility.Collapsed;
+            btnDutySchedule.Visibility = PermissionService.HasPermission(PermissionRegistry.Menu_DutySchedule) ? Visibility.Visible : Visibility.Collapsed;
 
 
 
@@ -6753,6 +5638,7 @@ namespace TaxPersonnelManagement
 
 
             btnDutyAssignment.Background = transparent;
+            btnDutySchedule.Background = transparent;
 
 
 
@@ -7425,6 +6311,7 @@ namespace TaxPersonnelManagement
 
 
             txtDutyAssignment.Visibility = Visibility.Collapsed;
+                txtDutySchedule.Visibility = Visibility.Collapsed;
 
 
 
@@ -7490,7 +6377,7 @@ namespace TaxPersonnelManagement
 
 
 
-            var buttons = new[] { btnDashboard, btnStatistics, btnPersonnel, btnSalary, btnAnnualIncome, btnLeaveDetail, btnPositionDuration, btnEmulationReward, btnEvaluation, btnTraining, btnPlanning, btnRotation, btnDutyAssignment, btnRoles, btnUsers, btnBackupRestore, btnLogout };
+            var buttons = new[] { btnDashboard, btnStatistics, btnPersonnel, btnSalary, btnAnnualIncome, btnLeaveDetail, btnPositionDuration, btnEmulationReward, btnEvaluation, btnTraining, btnPlanning, btnRotation, btnDutyAssignment, btnDutySchedule, btnRoles, btnUsers, btnBackupRestore, btnLogout };
 
 
 
@@ -7723,6 +6610,7 @@ namespace TaxPersonnelManagement
 
 
             txtDutyAssignment.Visibility = Visibility.Visible;
+                txtDutySchedule.Visibility = Visibility.Visible;
 
 
 
@@ -7788,7 +6676,7 @@ namespace TaxPersonnelManagement
 
 
 
-            var buttons = new[] { btnDashboard, btnStatistics, btnPersonnel, btnSalary, btnAnnualIncome, btnLeaveDetail, btnPositionDuration, btnEmulationReward, btnEvaluation, btnTraining, btnPlanning, btnRotation, btnDutyAssignment, btnRoles, btnUsers, btnBackupRestore, btnLogout };
+            var buttons = new[] { btnDashboard, btnStatistics, btnPersonnel, btnSalary, btnAnnualIncome, btnLeaveDetail, btnPositionDuration, btnEmulationReward, btnEvaluation, btnTraining, btnPlanning, btnRotation, btnDutyAssignment, btnDutySchedule, btnRoles, btnUsers, btnBackupRestore, btnLogout };
 
 
 
@@ -8492,46 +7380,89 @@ namespace TaxPersonnelManagement
 
 
 
-        private void Logout_Click(object sender, RoutedEventArgs e)
-
-
-
-
-
-
-
+        private async void Logout_Click(object sender, RoutedEventArgs e)
         {
+            if (_isLogoutInProgress || _isClosingHandled)
+                return;
 
+            _isLogoutInProgress = true;
+            this.IsEnabled = false;
 
+            if (DbSyncCoordinator.IsFailClosed)
+            {
+                var warn = new WarningWindow(
+                    "Hệ thống cơ sở dữ liệu đang ở trạng thái bảo vệ (Fail-Closed) nên không thể mở phiên đăng nhập mới.\nỨng dụng sẽ đóng an toàn để bảo vệ dữ liệu.",
+                    "Không Thể Đăng Xuất");
+                warn.Owner = this;
+                warn.ShowDialog();
+                _isClosingHandled = true;
+                var shutdownRes = await App.RequestCoordinatedShutdownAsync(App.ShutdownReason.NormalCloseWithoutPush);
+                if (shutdownRes.Succeeded)
+                    _allowCloseForCoordinator = true;
+                else
+                {
+                    _isClosingHandled = false;
+                    _isLogoutInProgress = false;
+                    this.IsEnabled = true;
+                }
+                return;
+            }
 
+            SyncOnCloseWindow? syncDialog = null;
+            try
+            {
+                bool skipPush = await PreflightCloudConflictShouldSkipPushAsync();
+                if (!skipPush && App.IsDataDirty && App.DriveSync.HasSavedToken())
+                {
+                    syncDialog = new SyncOnCloseWindow();
+                    syncDialog.Owner = this;
+                    syncDialog.Show();
+                }
 
+                bool logoutOk = await App.RequestCoordinatedLogoutAsync(skipFinalPush: skipPush);
+                try { syncDialog?.Close(); } catch { }
 
+                if (logoutOk &&
+                    !DbSyncCoordinator.IsFailClosed &&
+                    SyncOperationMutex.GateMode == SyncGateMode.Open)
+                {
+                    _isLoggingOut = true;
+                    Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                    this.Close();
+                    return;
+                }
 
+                _isLogoutInProgress = false;
+                this.IsEnabled = true;
 
-            _isLoggingOut = true;
+                if (DbSyncCoordinator.IsFailClosed)
+                {
+                    var warn = new WarningWindow(
+                        "Hệ thống cơ sở dữ liệu đã chuyển sang trạng thái Fail-Closed nên không thể đăng xuất.\nỨng dụng sẽ đóng an toàn để bảo vệ dữ liệu.",
+                        "Không Thể Đăng Xuất");
+                    warn.Owner = this;
+                    warn.ShowDialog();
+                    _isClosingHandled = true;
+                    var shutdownRes = await App.RequestCoordinatedShutdownAsync(App.ShutdownReason.NormalCloseWithoutPush);
+                    if (shutdownRes.Succeeded)
+                        _allowCloseForCoordinator = true;
+                    return;
+                }
 
-
-
-
-
-
-
-            Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-
-
-
-
-
-
-
-            this.Close();
-
-
-
-
-
-
-
+                var failWarn = new WarningWindow("Không thể đăng xuất an toàn lúc này. Vui lòng thử lại sau.", "Đăng Xuất");
+                failWarn.Owner = this;
+                failWarn.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                try { syncDialog?.Close(); } catch { }
+                App.DebugLog($"Logout_Click error: {ex.Message}");
+                _isLogoutInProgress = false;
+                this.IsEnabled = true;
+                var warn = new WarningWindow($"Lỗi khi đăng xuất: {ex.Message}", "Lỗi");
+                warn.Owner = this;
+                warn.ShowDialog();
+            }
         }
 
 
@@ -8573,45 +7504,10 @@ namespace TaxPersonnelManagement
 
 
             if (_isLoggingOut)
-
-
-
-
-
-
-
             {
-
-
-
-
-
-
-
                 var login = new LoginView();
-
-
-
-
-
-
-
                 Application.Current.MainWindow = login;
-
-
-
-
-
-
-
-                Application.Current.ShutdownMode = ShutdownMode.OnMainWindowClose;
-
-
-
-
-
-
-
+                Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 login.Show();
 
 

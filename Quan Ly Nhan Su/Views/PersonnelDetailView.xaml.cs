@@ -1360,6 +1360,47 @@ namespace TaxPersonnelManagement.Views
 
 
 
+        internal static bool RepairSalaryDelayReasonsTable()
+        {
+            using (var repairContext = new AppDbContext())
+            {
+                using var tx = repairContext.Database.BeginTransaction();
+                repairContext.Database.ExecuteSqlRaw(@"
+                    CREATE TABLE IF NOT EXISTS SalaryDelayReasons (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        Name TEXT NOT NULL
+                    );");
+
+                int count = -1;
+                using (var command = repairContext.Database.GetDbConnection().CreateCommand())
+                {
+                    command.CommandText = "SELECT COUNT(*) FROM SalaryDelayReasons";
+                    command.Transaction = Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction(tx);
+                    var result = command.ExecuteScalar();
+                    if (result != null) count = Convert.ToInt32(result);
+                }
+
+                int inserted = 0;
+                if (count == 0)
+                {
+                    inserted += repairContext.Database.ExecuteSqlRaw("INSERT INTO SalaryDelayReasons (Id, Name) VALUES (1, 'Lùi 3 tháng (Khiển trách)')");
+                    inserted += repairContext.Database.ExecuteSqlRaw("INSERT INTO SalaryDelayReasons (Id, Name) VALUES (2, 'Lùi 6 tháng (Cảnh cáo)')");
+                    inserted += repairContext.Database.ExecuteSqlRaw("INSERT INTO SalaryDelayReasons (Id, Name) VALUES (3, 'Lùi 12 tháng (Giáng chức/Cách chức)')");
+                    inserted += repairContext.Database.ExecuteSqlRaw("INSERT INTO SalaryDelayReasons (Id, Name) VALUES (4, 'Nghỉ không lương')");
+                }
+
+                tx.Commit();
+
+                if (inserted > 0)
+                {
+                    App.MarkDataDirty();
+                    return true;
+                }
+
+                return false;
+            }
+        }
+
         private void LoadSalaryDelayReasons()
 
         {
@@ -1368,162 +1409,57 @@ namespace TaxPersonnelManagement.Views
 
             {
 
+                bool needsRepair = false;
                 using (var context = new AppDbContext())
-
                 {
-
                     try
-
                     {
-
                         var reasons = context.SalaryDelayReasons.OrderBy(r => r.Id).Select(r => r.Name).ToList();
 
-
-
                         cboSalaryDelay.Items.Clear();
-
                         cboSalaryDelay.Items.Add("-- Không lùi --");
-
                         foreach (var r in reasons)
-
                         {
-
                             if (!r.Contains("Nghỉ không lương", StringComparison.OrdinalIgnoreCase))
-
                             {
-
                                 cboSalaryDelay.Items.Add(r);
-
                             }
-
                         }
-
                     }
-
                     catch (Exception)
-
                     {
-
-                        // Fallback: Table might not exist, create it manually
-
-                        // Use FRESH context
-
-                        using (var repairContext = new AppDbContext())
-
-                        {
-
-                            // 1. Create SQL
-
-                            repairContext.Database.ExecuteSqlRaw(@"
-
-                                CREATE TABLE IF NOT EXISTS SalaryDelayReasons (
-
-                                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-                                    Name TEXT NOT NULL
-
-                                );");
-
-
-
-                            // 2. Kiểm tra và chèn bằng câu lệnh SQL
-
-                            var count = -1;
-
-                            using (var command = repairContext.Database.GetDbConnection().CreateCommand())
-
-                            {
-
-                                command.CommandText = "SELECT COUNT(*) FROM SalaryDelayReasons";
-
-                                repairContext.Database.OpenConnection();
-
-                                try
-
-                                {
-
-                                    var result = command.ExecuteScalar();
-
-                                    if (result != null) count = Convert.ToInt32(result);
-
-                                }
-
-                                catch { }
-
-                                repairContext.Database.CloseConnection();
-
-                            }
-
-
-
-                            if (count == 0)
-
-                            {
-
-                                repairContext.Database.ExecuteSqlRaw("INSERT INTO SalaryDelayReasons (Id, Name) VALUES (1, 'Lùi 3 tháng (Khiển trách)')");
-
-                                repairContext.Database.ExecuteSqlRaw("INSERT INTO SalaryDelayReasons (Id, Name) VALUES (2, 'Lùi 6 tháng (Cảnh cáo)')");
-
-                                repairContext.Database.ExecuteSqlRaw("INSERT INTO SalaryDelayReasons (Id, Name) VALUES (3, 'Lùi 12 tháng (Giáng chức/Cách chức)')");
-
-                                repairContext.Database.ExecuteSqlRaw("INSERT INTO SalaryDelayReasons (Id, Name) VALUES (4, 'Nghỉ không lương')");
-
-                            }
-
-                        }
-
-
-
-                        // Thử nạp lại với DbContext mới
-
-                        using (var retryContext = new AppDbContext())
-
-                        {
-
-                            var retryReasons = retryContext.SalaryDelayReasons.OrderBy(r => r.Id).Select(r => r.Name).ToList();
-
-                            cboSalaryDelay.Items.Clear();
-
-                            cboSalaryDelay.Items.Add("-- Không lùi --");
-
-                            foreach (var r in retryReasons)
-
-                            {
-
-                                if (!r.Contains("Nghỉ không lương", StringComparison.OrdinalIgnoreCase))
-
-                                {
-
-                                    cboSalaryDelay.Items.Add(r);
-
-                                }
-
-                            }
-
-                        }
-
+                        needsRepair = true;
                     }
-
-
-
-                    if (_personnel != null)
-
-                    {
-
-                        SetSalaryDelaySelection(_personnel.SalaryIncreaseDelayType);
-
-                    }
-
-                    else
-
-                    {
-
-                        SetSalaryDelaySelection(null);
-
-                    }
-
                 }
 
+                if (needsRepair)
+                {
+                    RepairSalaryDelayReasonsTable();
+
+                    // Thử nạp lại với DbContext mới (tuần tự, không lồng nhau)
+                    using (var retryContext = new AppDbContext())
+                    {
+                        var retryReasons = retryContext.SalaryDelayReasons.OrderBy(r => r.Id).Select(r => r.Name).ToList();
+                        cboSalaryDelay.Items.Clear();
+                        cboSalaryDelay.Items.Add("-- Không lùi --");
+                        foreach (var r in retryReasons)
+                        {
+                            if (!r.Contains("Nghỉ không lương", StringComparison.OrdinalIgnoreCase))
+                            {
+                                cboSalaryDelay.Items.Add(r);
+                            }
+                        }
+                    }
+                }
+
+                if (_personnel != null)
+                {
+                    SetSalaryDelaySelection(_personnel.SalaryIncreaseDelayType);
+                }
+                else
+                {
+                    SetSalaryDelaySelection(null);
+                }
             }
 
             catch (Exception ex)
@@ -7374,82 +7310,85 @@ namespace TaxPersonnelManagement.Views
 
 
 
-        private void ApplyWorkHistoryFilterAndSort()
-
+        private static DateTime ParseWorkDateSortKey(string? rawDate, bool isEndDate)
         {
+            if (string.IsNullOrWhiteSpace(rawDate))
+                return isEndDate ? DateTime.MaxValue : DateTime.MinValue;
 
+            string s = rawDate.Trim();
+            if (s.StartsWith("Từ ", StringComparison.OrdinalIgnoreCase)) s = s.Substring(3).Trim();
+            if (s.StartsWith("Đến ", StringComparison.OrdinalIgnoreCase)) s = s.Substring(4).Trim();
+            s = s.TrimStart('↓', ' ').Trim();
+
+            if (isEndDate && (
+                s.Equals("Hiện nay", StringComparison.OrdinalIgnoreCase) ||
+                s.Equals("Đến nay", StringComparison.OrdinalIgnoreCase) ||
+                s.Equals("nay", StringComparison.OrdinalIgnoreCase)))
+            {
+                return DateTime.MaxValue;
+            }
+
+            var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+            string[] fullFormats = { "dd/MM/yyyy", "d/M/yyyy", "dd/M/yyyy", "d/MM/yyyy", "dd-MM-yyyy", "d-M-yyyy", "yyyy-MM-dd" };
+            if (DateTime.TryParseExact(s, fullFormats, vi, System.Globalization.DateTimeStyles.None, out var dtFull))
+                return dtFull.Date;
+
+            string[] monthFormats = { "MM/yyyy", "M/yyyy", "MM-yyyy", "M-yyyy" };
+            if (DateTime.TryParseExact(s, monthFormats, vi, System.Globalization.DateTimeStyles.None, out var dtMonth))
+                return new DateTime(dtMonth.Year, dtMonth.Month, isEndDate ? DateTime.DaysInMonth(dtMonth.Year, dtMonth.Month) : 1);
+
+            if (s.Length == 4 && int.TryParse(s, out int year) && year >= 1900 && year <= 2100)
+                return new DateTime(year, isEndDate ? 12 : 1, isEndDate ? 31 : 1);
+
+            if (DateTime.TryParse(s, vi, System.Globalization.DateTimeStyles.None, out var dtAny))
+                return dtAny.Date;
+
+            return isEndDate ? DateTime.MaxValue : DateTime.MinValue;
+        }
+
+        private void ApplyWorkHistoryFilterAndSort()
+        {
             if (dgWorkHistory == null) return;
 
-
-
             string query = txtSearchWorkHistory?.Text?.Trim().ToLower() ?? "";
-
             var list = _workHistories.AsEnumerable();
 
-
-
             if (!string.IsNullOrEmpty(query))
-
             {
-
                 list = list.Where(w =>
-
                     (w.Position != null && w.Position.ToLower().Contains(query)) ||
-
                     (w.Department != null && w.Department.ToLower().Contains(query)) ||
-
                     (w.OrganizationUnit != null && w.OrganizationUnit.ToLower().Contains(query)) ||
-
                     (w.DepartmentOrUnit != null && w.DepartmentOrUnit.ToLower().Contains(query)) ||
-
                     (w.PartyPosition != null && w.PartyPosition.ToLower().Contains(query)) ||
-
                     (w.FromDate != null && w.FromDate.ToLower().Contains(query)) ||
-
                     (w.ToDate != null && w.ToDate.ToLower().Contains(query)));
-
             }
 
-
-
-            // Sắp xếp
-
+            // Sắp xếp theo thời gian công tác (từ cũ -> mới hoặc mới -> cũ)
             if (cboSortWorkHistory != null && cboSortWorkHistory.SelectedIndex == 1)
-
             {
-
-                // Mới nhất trước: đảo ngược thứ tự
-
-                list = list.Reverse();
-
+                list = list
+                    .OrderByDescending(w => ParseWorkDateSortKey(w.FromDate, isEndDate: false))
+                    .ThenByDescending(w => ParseWorkDateSortKey(w.ToDate, isEndDate: true))
+                    .ThenByDescending(w => w.OrderIndex);
             }
-
-
+            else
+            {
+                list = list
+                    .OrderBy(w => ParseWorkDateSortKey(w.FromDate, isEndDate: false))
+                    .ThenBy(w => ParseWorkDateSortKey(w.ToDate, isEndDate: true))
+                    .ThenBy(w => w.OrderIndex);
+            }
 
             var result = list.ToList();
-
             dgWorkHistory.ItemsSource = result;
 
-
-
             if (txtWorkHistoryCount != null)
-
-            {
-
                 txtWorkHistoryCount.Text = $"{result.Count} giai đoạn";
 
-            }
-
-
-
             if (lblEmptyWorkHistory != null)
-
-            {
-
                 lblEmptyWorkHistory.Visibility = result.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-            }
-
         }
 
 
@@ -7978,7 +7917,10 @@ namespace TaxPersonnelManagement.Views
 
 
 
-            foreach (var r in items.OrderBy(i => i.OrderIndex))
+            foreach (var r in items
+                .OrderBy(i => ParseWorkDateSortKey(i.FromDate, isEndDate: false))
+                .ThenBy(i => ParseWorkDateSortKey(i.ToDate, isEndDate: true))
+                .ThenBy(i => i.OrderIndex))
 
             {
 

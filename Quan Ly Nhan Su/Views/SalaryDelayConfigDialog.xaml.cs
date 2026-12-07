@@ -30,6 +30,78 @@ namespace TaxPersonnelManagement.Views
             lstReasons.ItemsSource = _reasons;
         }
 
+        internal static bool RepairSalaryDelayReasonsDirect(string dbPath)
+        {
+            string connectionString = $"Data Source={dbPath};Default Timeout=5";
+            using (var lease = Services.DbSyncCoordinator.AcquireDbAccess())
+            using (var connection = new Microsoft.Data.Sqlite.SqliteConnection(connectionString))
+            {
+                connection.Open();
+                TaxPersonnelManagement.App.DebugLog("Direct Connection Opened.");
+
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "PRAGMA busy_timeout = 5000;";
+                    command.ExecuteNonQuery();
+                }
+
+                // 1. Create Table
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = @"
+                        CREATE TABLE IF NOT EXISTS SalaryDelayReasons (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            Name TEXT NOT NULL
+                        );";
+                    command.ExecuteNonQuery();
+                    TaxPersonnelManagement.App.DebugLog("Table Create SQL Executed.");
+                }
+
+                // 2. Check Count
+                long count = 0;
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT COUNT(*) FROM SalaryDelayReasons";
+                    var res = command.ExecuteScalar();
+                    if (res != null) count = Convert.ToInt64(res);
+                }
+
+                // 3. Seed if empty
+                int inserted = 0;
+                if (count == 0)
+                {
+                    using (var transaction = connection.BeginTransaction())
+                    {
+                        using var cmd = connection.CreateCommand();
+                        cmd.Transaction = transaction;
+
+                        cmd.CommandText = "INSERT INTO SalaryDelayReasons (Id, Name) VALUES (1, 'Lùi 3 tháng (Khiển trách)')";
+                        inserted += cmd.ExecuteNonQuery();
+
+                        cmd.CommandText = "INSERT INTO SalaryDelayReasons (Id, Name) VALUES (2, 'Lùi 6 tháng (Cảnh cáo)')";
+                        inserted += cmd.ExecuteNonQuery();
+
+                        cmd.CommandText = "INSERT INTO SalaryDelayReasons (Id, Name) VALUES (3, 'Lùi 12 tháng (Giáng chức/Cách chức)')";
+                        inserted += cmd.ExecuteNonQuery();
+
+                        cmd.CommandText = "INSERT INTO SalaryDelayReasons (Id, Name) VALUES (4, 'Nghỉ không lương')";
+                        inserted += cmd.ExecuteNonQuery();
+
+                        transaction.Commit();
+                    }
+                }
+
+                connection.Close();
+                if (inserted > 0)
+                {
+                    TaxPersonnelManagement.App.MarkDataDirty();
+                    return true;
+                }
+
+                return false;
+            }
+        }
+
         private void LoadData()
         {
             _reasons.Clear();
@@ -43,6 +115,7 @@ namespace TaxPersonnelManagement.Views
                     TaxPersonnelManagement.App.DebugLog("Database file MISSING at path!");
                 }
 
+                bool needsRepair = false;
                 using (var context = new AppDbContext())
                 {
                     try
@@ -56,71 +129,21 @@ namespace TaxPersonnelManagement.Views
                     catch (Exception ex)
                     {
                         TaxPersonnelManagement.App.DebugLog($"LoadData Catch Block Hit. Error: {ex.Message}");
+                        needsRepair = true;
+                    }
+                }
 
-                        // DIRECT REPAIR using Microsoft.Data.Sqlite
-                        // Bypass EF Core entirely to avoid model validation errors or context state issues
-                        // Use outer dbPath
-                        string connectionString = $"Data Source={dbPath}";
+                if (needsRepair)
+                {
+                    RepairSalaryDelayReasonsDirect(dbPath);
 
-                        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection(connectionString))
+                    // Mở context mới tuần tự sau khi giải phóng repairLease
+                    using (var retryContext = new AppDbContext())
+                    {
+                        var retryList = retryContext.SalaryDelayReasons.OrderBy(x => x.Id).ToList();
+                        foreach (var item in retryList)
                         {
-                            connection.Open();
-                            TaxPersonnelManagement.App.DebugLog("Direct Connection Opened.");
-
-                            // 1. Create Table
-                            using (var command = connection.CreateCommand())
-                            {
-                                command.CommandText = @"
-                                    CREATE TABLE IF NOT EXISTS SalaryDelayReasons (
-                                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                                        Name TEXT NOT NULL
-                                    );";
-                                command.ExecuteNonQuery();
-                                TaxPersonnelManagement.App.DebugLog("Table Create SQL Executed.");
-                            }
-
-                            // 2. Check Count
-                            long count = 0;
-                            using (var command = connection.CreateCommand())
-                            {
-                                command.CommandText = "SELECT COUNT(*) FROM SalaryDelayReasons";
-                                var res = command.ExecuteScalar();
-                                if (res != null) count = Convert.ToInt64(res);
-                            }
-
-                            // 3. Seed if empty
-                            if (count == 0)
-                            {
-                                using (var transaction = connection.BeginTransaction())
-                                {
-                                    var cmd = connection.CreateCommand();
-                                    cmd.Transaction = transaction;
-                                    cmd.CommandText = "INSERT INTO SalaryDelayReasons (Id, Name) VALUES (1, 'Lùi 3 tháng (Khiển trách)')";
-                                    cmd.ExecuteNonQuery();
-
-                                    cmd.CommandText = "INSERT INTO SalaryDelayReasons (Id, Name) VALUES (2, 'Lùi 6 tháng (Cảnh cáo)')";
-                                    cmd.ExecuteNonQuery();
-
-                                    cmd.CommandText = "INSERT INTO SalaryDelayReasons (Id, Name) VALUES (3, 'Lùi 12 tháng (Giáng chức/Cách chức)')";
-                                    cmd.ExecuteNonQuery();
-
-                                    cmd.CommandText = "INSERT INTO SalaryDelayReasons (Id, Name) VALUES (4, 'Nghỉ không lương')";
-                                    cmd.ExecuteNonQuery();
-
-                                    transaction.Commit();
-                                }
-                            }
-                        }
-
-                        // Retry load logic (again, use raw SQL or fresh context)
-                        // Let's use fresh context now that table MUST exist
-                        using (var retryContext = new AppDbContext())
-                        {
-                            var retryList = retryContext.SalaryDelayReasons.OrderBy(x => x.Id).ToList();
-                            foreach (var item in retryList)
-                            {
-                                _reasons.Add(item);
-                            }
+                            _reasons.Add(item);
                         }
                     }
                 }

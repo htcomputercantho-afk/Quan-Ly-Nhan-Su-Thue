@@ -17,6 +17,8 @@ namespace TaxPersonnelManagement.Views
     public partial class LoginView : Window
     {
         private const string CredentialsFile = "user.config";
+        private bool _isHandoffToMainWindow = false;
+        private bool _isExiting = false;
 
         public LoginView()
         {
@@ -165,6 +167,7 @@ namespace TaxPersonnelManagement.Views
                     this.Hide(); // Ẩn LoginView ngay lập tức để người dùng thấy MainWindow vào việc
                     dashboard.Show();
                     App.DebugLog("MainWindow shown. Closing LoginView...");
+                    _isHandoffToMainWindow = true;
                     this.Close();
                     return;
                 }
@@ -195,9 +198,46 @@ namespace TaxPersonnelManagement.Views
             LoginButtonText.Text = isLoading ? "ĐANG XÁC THỰC..." : "ĐĂNG NHẬP";
         }
 
-        private void btnExit_Click(object sender, RoutedEventArgs e)
+        private async void btnExit_Click(object sender, RoutedEventArgs e)
         {
-            Application.Current.Shutdown();
+            await TriggerCoordinatedExitAsync();
+        }
+
+        protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            if (_isHandoffToMainWindow)
+            {
+                base.OnClosing(e);
+                return;
+            }
+
+            e.Cancel = true;
+            await TriggerCoordinatedExitAsync();
+        }
+
+        private async Task TriggerCoordinatedExitAsync()
+        {
+            if (_isExiting)
+                return;
+
+            _isExiting = true;
+            this.IsEnabled = false;
+            try
+            {
+                var res = await App.RequestCoordinatedShutdownAsync(App.ShutdownReason.LoginExit);
+                if (!res.Succeeded)
+                {
+                    _isExiting = false;
+                    this.IsEnabled = true;
+                    ShowBanner(BannerType.Error, $"Không thể thoát an toàn: {res.Message}");
+                }
+            }
+            catch (Exception ex)
+            {
+                _isExiting = false;
+                this.IsEnabled = true;
+                ShowBanner(BannerType.Error, $"Lỗi khi thoát ứng dụng: {ex.Message}");
+            }
         }
 
         // ── Thanh tiêu đề tùy chỉnh ───────────────────────────────────────

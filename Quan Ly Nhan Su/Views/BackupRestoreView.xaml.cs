@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -51,13 +52,19 @@ namespace TaxPersonnelManagement.Views
         }
 
         /// <summary>
-        /// Sao lưu CSDL hiện tại ra file do người dùng chọn.
+        /// Sao lưu CSDL hiện tại ra file do người dùng chọn dưới sự bảo vệ của Exclusive DB Barrier.
         /// </summary>
-        private void btnBackup_Click(object sender, RoutedEventArgs e)
+        private async void btnBackup_Click(object sender, RoutedEventArgs e)
         {
+            btnBackup.IsEnabled = false;
             try
             {
-                TaxPersonnelManagement.Services.GoogleDriveSyncService.CheckpointDatabase();
+                if (DbSyncCoordinator.IsFailClosed)
+                {
+                    ShowWarning("Hệ thống đang ở trạng thái bảo vệ (Fail-Closed), không thể sao lưu CSDL lúc này.", "Không Thể Sao Lưu");
+                    return;
+                }
+
                 if (!File.Exists(_dbPath))
                 {
                     ShowWarning("Không tìm thấy file cơ sở dữ liệu!", "Lỗi");
@@ -72,17 +79,36 @@ namespace TaxPersonnelManagement.Views
                     Filter = "SQLite Database (.db)|*.db"
                 };
 
-                if (dlg.ShowDialog() == true)
-                {
-                    File.Copy(_dbPath, dlg.FileName, overwrite: true);
+                if (dlg.ShowDialog() != true)
+                    return;
 
-                    var success = new SuccessWindow("Sao lưu thành công!", null, dlg.FileName, true);
-                    success.ShowDialog();
+                var barrier = await DbSyncCoordinator.TryAcquireExclusiveBarrierAsync(TimeSpan.FromSeconds(15));
+                if (!barrier.IsQuiesced || barrier.ExclusiveLease == null)
+                {
+                    ShowWarning("Không thể khóa CSDL để tạo bản sao lưu nhất quán. Vui lòng thử lại sau.", "Lỗi Sao Lưu");
+                    return;
                 }
+
+                await using (barrier.ExclusiveLease)
+                {
+                    if (!GoogleDriveSyncService.CheckpointDatabaseStrict(_dbPath))
+                    {
+                        ShowWarning("Không thể checkpoint CSDL để tạo bản sao lưu nhất quán. Vui lòng thử lại sau.", "Lỗi Sao Lưu");
+                        return;
+                    }
+                    File.Copy(_dbPath, dlg.FileName, overwrite: true);
+                }
+
+                var success = new SuccessWindow("Sao lưu thành công!", null, dlg.FileName, true);
+                success.ShowDialog();
             }
             catch (Exception ex)
             {
                 ShowWarning($"Lỗi khi sao lưu: {ex.Message}", "Lỗi Sao Lưu");
+            }
+            finally
+            {
+                btnBackup.IsEnabled = true;
             }
         }
 
@@ -113,66 +139,118 @@ namespace TaxPersonnelManagement.Views
         }
 
         /// <summary>
-        /// Phục hồi CSDL từ file sao lưu đã chọn.
-        /// Tự động sao lưu CSDL hiện tại trước khi ghi đè.
-        /// Sau khi phục hồi, ứng dụng sẽ tự khởi động lại.
+        /// Phục hồi CSDL từ file sao lưu đã chọn thông qua pipeline thay thế an toàn C3 (Journal, Integrity Check, Barrier, Rollback).
         /// </summary>
-        private void btnRestore_Click(object sender, RoutedEventArgs e)
+        private async void btnRestore_Click(object sender, RoutedEventArgs e)
         {
+            Window? ownerWin = Window.GetWindow(this);
+            btnRestore.IsEnabled = false;
+            btnBackup.IsEnabled = false;
+            btnSelectFile.IsEnabled = false;
+            bool restoreSucceededOrCommitted = false;
             try
             {
+                if (DbSyncCoordinator.IsFailClosed)
+                {
+                    ShowWarning("Hệ thống đang ở trạng thái Fail-Closed, không thể phục hồi CSDL.", "Không Thể Phục Hồi");
+                    return;
+                }
+
                 if (string.IsNullOrEmpty(_selectedRestoreFile) || !File.Exists(_selectedRestoreFile))
                 {
                     ShowWarning("Vui lòng chọn file sao lưu hợp lệ!", "Thông Báo");
                     return;
                 }
 
-                // Xác nhận trước khi phục hồi
                 var confirm = new ConfirmDialog("⚠ Bạn có chắc muốn phục hồi CSDL?\n\nToàn bộ dữ liệu hiện tại sẽ bị thay thế bằng dữ liệu từ file sao lưu.\nHệ thống sẽ tự động sao lưu CSDL hiện tại trước khi phục hồi.\n\nSau khi phục hồi, ứng dụng sẽ tự khởi động lại.");
                 if (confirm.ShowDialog() != true) return;
 
-                // Tự động sao lưu CSDL hiện tại trước khi ghi đè
+                // Khóa toàn bộ MainWindow trước khi tạo AutoBackup để ngăn chỉnh sửa dữ liệu giữa AutoBackup và Pull
+                if (ownerWin != null)
+                    ownerWin.IsEnabled = false;
+
                 string autoBackupPath = Path.Combine(
                     Path.GetDirectoryName(_dbPath)!,
                     $"tax_personnel_auto_backup_{DateTime.Now:yyyyMMdd_HHmmss}.db");
 
+                long? expectedDataVersion = null;
                 if (File.Exists(_dbPath))
                 {
-                    File.Copy(_dbPath, autoBackupPath, overwrite: true);
-                }
-
-                // Clear all SQLite connection pools to release file locks
-                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-
-                // Ghi đè CSDL hiện tại bằng file sao lưu
-                File.Copy(_selectedRestoreFile, _dbPath, overwrite: true);
-
-                // Xóa các file WAL và SHM nếu có, để tránh lỗi sai lệch dữ liệu do bộ nhớ đệm của SQLite
-                string walPath = _dbPath + "-wal";
-                string shmPath = _dbPath + "-shm";
-                if (File.Exists(walPath)) File.Delete(walPath);
-                if (File.Exists(shmPath)) File.Delete(shmPath);
-
-                var success = new SuccessWindow("Phục hồi dữ liệu thành công!\nỨng dụng sẽ tự động khởi động lại.", null, autoBackupPath, showActions: false);
-                success.ShowDialog();
-
-                // Khởi động lại ứng dụng
-                var exePath = Environment.ProcessPath ?? System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
-                if (!string.IsNullOrEmpty(exePath))
-                {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    var preBarrier = await DbSyncCoordinator.TryAcquireExclusiveBarrierAsync(TimeSpan.FromSeconds(15));
+                    if (!preBarrier.IsQuiesced || preBarrier.ExclusiveLease == null)
                     {
-                        FileName = exePath,
-                        UseShellExecute = true
-                    });
+                        ShowWarning("Không thể khóa CSDL để tạo bản sao lưu an toàn trước khi phục hồi.", "Lỗi Phục Hồi");
+                        return;
+                    }
+
+                    await using (preBarrier.ExclusiveLease)
+                    {
+                        if (!GoogleDriveSyncService.CheckpointDatabaseStrict(_dbPath))
+                        {
+                            ShowWarning("Không thể checkpoint CSDL để tạo bản sao lưu an toàn trước khi phục hồi.", "Lỗi Phục Hồi");
+                            return;
+                        }
+
+                        string? srcMd5 = GoogleDriveSyncService.ComputeFileMd5(_dbPath);
+                        long srcLength = new FileInfo(_dbPath).Length;
+                        if (string.IsNullOrWhiteSpace(srcMd5) || srcLength <= 0 ||
+                            !GoogleDriveSyncService.CopyAndFlushToDisk(_dbPath, autoBackupPath) ||
+                            !File.Exists(autoBackupPath) ||
+                            new FileInfo(autoBackupPath).Length != srcLength ||
+                            !string.Equals(GoogleDriveSyncService.ComputeFileMd5(autoBackupPath), srcMd5, StringComparison.OrdinalIgnoreCase) ||
+                            !GoogleDriveSyncService.VerifySqliteSnapshotFile(autoBackupPath))
+                        {
+                            try { if (File.Exists(autoBackupPath)) File.Delete(autoBackupPath); } catch { }
+                            ShowWarning("Không thể tạo và xác minh bản sao lưu tự động xuống đĩa trước khi phục hồi.", "Lỗi Phục Hồi");
+                            return;
+                        }
+                        expectedDataVersion = App.GetDataVersion();
+                    }
                 }
-                Application.Current.Shutdown();
+
+                var pullRes = await _driveService.RestoreFromLocalFileAndSealForRestartAsync(
+                    _selectedRestoreFile,
+                    expectedDataVersion: expectedDataVersion);
+
+                if (App.IsPullReadyForRestart(pullRes))
+                {
+                    restoreSucceededOrCommitted = true;
+                    var success = new SuccessWindow("Phục hồi dữ liệu thành công!\nỨng dụng sẽ tự động khởi động lại.", null, autoBackupPath, showActions: false);
+                    success.ShowDialog();
+
+                    await App.RequestCoordinatedShutdownAsync(
+                        App.ShutdownReason.RestartAfterRestore,
+                        exitCode: 0,
+                        restart: App.RestartRequest.CurrentExecutable(),
+                        hooks: null,
+                        cancellationToken: CancellationToken.None);
+                    return;
+                }
+
+                if (pullRes.IsSuccess && !pullRes.RestartGateSealed)
+                {
+                    restoreSucceededOrCommitted = true;
+                    DbSyncCoordinator.SealSharedAccessForShutdown();
+                    ShowWarning("Đã phục hồi CSDL nhưng không thể khóa Restart Gate an toàn. Ứng dụng sẽ đóng lại để bảo vệ dữ liệu.", "Cảnh Báo An Toàn");
+                    await App.RequestCoordinatedShutdownAsync(App.ShutdownReason.NormalCloseWithoutPush);
+                    return;
+                }
+
+                ShowWarning($"Không thể phục hồi dữ liệu: {pullRes.Message}\nDữ liệu hiện tại đã được bảo vệ.", "Lỗi Phục Hồi");
             }
             catch (Exception ex)
             {
                 ShowWarning($"Lỗi khi phục hồi: {ex.Message}", "Lỗi Phục Hồi");
+            }
+            finally
+            {
+                if (!restoreSucceededOrCommitted)
+                {
+                    if (ownerWin != null) ownerWin.IsEnabled = true;
+                    btnRestore.IsEnabled = !string.IsNullOrEmpty(_selectedRestoreFile) && File.Exists(_selectedRestoreFile);
+                    btnBackup.IsEnabled = true;
+                    btnSelectFile.IsEnabled = true;
+                }
             }
         }
 
@@ -302,6 +380,14 @@ namespace TaxPersonnelManagement.Views
 
         private async Task RunDriveSyncAsync(bool isUpload)
         {
+            if (SyncOperationMutex.IsShutdownOrDraining ||
+                DbSyncCoordinator.IsShutdownSharedSealed ||
+                DbSyncCoordinator.IsFailClosed)
+            {
+                ShowWarning("Hệ thống đang đóng, đăng xuất hoặc ở trạng thái Fail-Closed nên không thể bắt đầu đồng bộ mới.", "Không Thể Đồng Bộ");
+                return;
+            }
+
             panelDriveLoading.Visibility = Visibility.Visible;
             txtDriveLoading.Text = isUpload ? "Đang tải lên Drive..." : "Đang tải về từ Drive...";
             btnDrivePush.IsEnabled = false;
@@ -310,56 +396,61 @@ namespace TaxPersonnelManagement.Views
 
             try
             {
-                bool success;
                 if (isUpload)
                 {
-                    success = await _driveService.PushAsync();
-                }
-                else
-                {
-                    // Release SQLite locks trước khi ghi đè
-                    Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-                    GC.Collect();
-                    GC.WaitForPendingFinalizers();
-                    success = await _driveService.PullAsync();
-                }
-
-                if (success)
-                {
-                    var cloudTime = await _driveService.GetCloudModifiedTimeAsync();
-                    if (cloudTime.HasValue)
-                        txtLastSync.Text = $"Đồng bộ lúc: {cloudTime.Value:dd/MM/yyyy HH:mm}";
-
-                    if (isUpload)
+                    var pushRes = await _driveService.PushDetailedAsync();
+                    if (pushRes.IsSuccess)
                     {
+                        var cloudTime = await _driveService.GetCloudModifiedTimeAsync();
+                        if (cloudTime.HasValue)
+                            txtLastSync.Text = $"Đồng bộ lúc: {cloudTime.Value:dd/MM/yyyy HH:mm}";
+
                         var successWin = new SuccessWindow("Tải lên Google Drive thành công!", "Dữ liệu CSDL đã được sao lưu an toàn trên Google Drive.");
                         if (Window.GetWindow(this) is Window parentWin) successWin.Owner = parentWin;
                         successWin.ShowDialog();
                     }
+                    else if (pushRes.Status == PushStatus.Cancelled)
+                    {
+                        ShowWarning("Tác vụ tải lên Google Drive đã bị hủy.", "Đã Hủy");
+                    }
                     else
                     {
-                        var successWin = new SuccessWindow("Tải về từ Google Drive thành công!", "Ứng dụng sẽ tự động khởi động lại để áp dụng CSDL mới.");
-                        if (Window.GetWindow(this) is Window parentWin) successWin.Owner = parentWin;
-                        successWin.ShowDialog();
-                    }
-
-                    if (!isUpload)
-                    {
-                        var exePath = Environment.ProcessPath ?? System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
-                        if (!string.IsNullOrEmpty(exePath))
-                        {
-                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                            {
-                                FileName = exePath,
-                                UseShellExecute = true
-                            });
-                        }
-                        Application.Current.Shutdown();
+                        ShowWarning($"Tải lên thất bại: {pushRes.Message}", "Lỗi Đồng Bộ");
                     }
                 }
                 else
                 {
-                    ShowWarning(isUpload ? "Tải lên thất bại. Vui lòng kiểm tra kết nối mạng." : "Tải về thất bại. Vui lòng kiểm tra kết nối mạng.", "Lỗi Đồng Bộ");
+                    var pullRes = await _driveService.PullAndSealForRestartAsync();
+                    if (App.IsPullReadyForRestart(pullRes))
+                    {
+                        var successWin = new SuccessWindow("Tải về từ Google Drive thành công!", "Ứng dụng sẽ tự động khởi động lại để áp dụng CSDL mới.");
+                        if (Window.GetWindow(this) is Window parentWin) successWin.Owner = parentWin;
+                        successWin.ShowDialog();
+
+                        await App.RequestCoordinatedShutdownAsync(
+                            App.ShutdownReason.RestartAfterPull,
+                            exitCode: 0,
+                            restart: App.RestartRequest.CurrentExecutable(),
+                            hooks: null,
+                            cancellationToken: CancellationToken.None);
+                        return;
+                    }
+                    else if (pullRes.IsSuccess && !pullRes.RestartGateSealed)
+                    {
+                        if (Window.GetWindow(this) is Window parentWin) parentWin.IsEnabled = false;
+                        DbSyncCoordinator.SealSharedAccessForShutdown();
+                        ShowWarning("Đã tải dữ liệu mới nhưng không thể khóa Restart Gate an toàn. Ứng dụng sẽ đóng lại để bảo vệ dữ liệu.", "Cảnh Báo An Toàn");
+                        await App.RequestCoordinatedShutdownAsync(App.ShutdownReason.NormalCloseWithoutPush);
+                        return;
+                    }
+                    else if (pullRes.Status == PullStatus.Cancelled)
+                    {
+                        ShowWarning("Tác vụ tải về từ Google Drive đã bị hủy.", "Đã Hủy");
+                    }
+                    else
+                    {
+                        ShowWarning($"Tải về thất bại: {pullRes.Message}", "Lỗi Đồng Bộ");
+                    }
                 }
             }
             catch (Exception ex)

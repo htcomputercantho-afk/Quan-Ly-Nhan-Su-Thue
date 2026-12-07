@@ -16,7 +16,7 @@ namespace TaxPersonnelManagement.Views
         private bool _isSingleSelect = false;
         public List<int> SelectedPersonnelIds { get; private set; } = new();
 
-        public PersonnelSelectorDialog(List<int> excludedIds, bool isSingleSelect = false)
+        public PersonnelSelectorDialog(List<int> excludedIds, bool isSingleSelect = false, string? initialSearch = null)
         {
             _isSingleSelect = isSingleSelect;
             InitializeComponent();
@@ -31,6 +31,10 @@ namespace TaxPersonnelManagement.Views
             }
 
             LoadDepartments();
+            if (!string.IsNullOrWhiteSpace(initialSearch))
+            {
+                txtSearchQuery.Text = initialSearch.Trim();
+            }
             LoadPersonnel(excludedIds);
         }
 

@@ -1,0 +1,625 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
+using TaxPersonnelManagement.Data;
+using TaxPersonnelManagement.Models;
+using TaxPersonnelManagement.Services;
+
+namespace TaxPersonnelManagement.Views
+{
+    /// <summary>
+    /// Màn hình chính quản lý Lịch trực cơ quan (Danh sách đợt lịch trực &amp; Tra cứu lịch trực cán bộ).
+    /// </summary>
+    public partial class DutyScheduleView : Page
+    {
+        public class ScheduleRowViewModel
+        {
+            public int STT { get; set; }
+            public int Id { get; set; }
+            public string Title { get; set; } = string.Empty;
+            public string ScheduleType { get; set; } = string.Empty;
+            public string TimeRangeText { get; set; } = string.Empty;
+            public int DateCount { get; set; }
+            public int AssignedEntryCount { get; set; }
+            public string Status { get; set; } = "Draft";
+            public string StatusText { get; set; } = string.Empty;
+            public string CreatedByDisplay { get; set; } = "---";
+            public string CreatedAtText { get; set; } = string.Empty;
+            public string DocumentSubText { get; set; } = string.Empty;
+            public Visibility DocumentSubVisibility { get; set; } = Visibility.Collapsed;
+
+            public Brush TypeBg { get; set; } = Brushes.LightGray;
+            public Brush TypeFg { get; set; } = Brushes.Black;
+            public Brush StatusBg { get; set; } = Brushes.LightGray;
+            public Brush StatusFg { get; set; } = Brushes.Black;
+
+            public Visibility EditVisibility { get; set; } = Visibility.Collapsed;
+            public Visibility ConfirmVisibility { get; set; } = Visibility.Collapsed;
+            public Visibility ReopenVisibility { get; set; } = Visibility.Collapsed;
+            public Visibility DeleteVisibility { get; set; } = Visibility.Collapsed;
+
+            public DutyScheduleSummaryDto SourceDto { get; set; } = new();
+        }
+
+        public class LookupRowViewModel
+        {
+            public DateTime Date { get; set; }
+            public string DateText => Date.ToString("dd/MM/yyyy");
+            public string ScheduleTitle { get; set; } = string.Empty;
+            public string FullName { get; set; } = string.Empty;
+            public string PositionDisplay { get; set; } = "---";
+            public string DepartmentDisplay { get; set; } = "---";
+            public string DutyContentDisplay { get; set; } = "---";
+            public string StatusText { get; set; } = string.Empty;
+            public Brush StatusBg { get; set; } = Brushes.LightGray;
+            public Brush StatusFg { get; set; } = Brushes.Black;
+        }
+
+        private class FilterOption
+        {
+            public string Value { get; set; } = string.Empty;
+            public string Label { get; set; } = string.Empty;
+            public override string ToString() => Label;
+        }
+
+        private bool _isInitialized = false;
+        private List<DutyScheduleSummaryDto> _currentScheduleDtos = new();
+        private CancellationTokenSource? _importCts;
+
+        public DutyScheduleView()
+        {
+            InitializeComponent();
+            ApplyPermissions();
+            InitializeFilters();
+            _isInitialized = true;
+            LoadSchedules();
+        }
+
+        private void ApplyPermissions()
+        {
+            bool canManage = PermissionService.HasPermission(PermissionRegistry.DutySchedule_Manage);
+            bool canImportPdf = PermissionService.HasPermission(PermissionRegistry.DutySchedule_ImportPdf);
+            btnCreateSchedule.Visibility = canManage ? Visibility.Visible : Visibility.Collapsed;
+            btnImportPdf.Visibility = canImportPdf ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void InitializeFilters()
+        {
+            // Năm
+            int currentYear = DateTime.Now.Year;
+            var yearItems = new List<FilterOption> { new FilterOption { Value = "0", Label = "Tất cả năm" } };
+            for (int y = currentYear + 2; y >= 2020; y--)
+                yearItems.Add(new FilterOption { Value = y.ToString(), Label = $"Năm {y}" });
+            cbFilterYear.ItemsSource = yearItems;
+            cbFilterYear.SelectedIndex = 0;
+
+            // Tháng
+            var monthItems = new List<FilterOption> { new FilterOption { Value = "0", Label = "Tất cả tháng" } };
+            for (int m = 1; m <= 12; m++)
+                monthItems.Add(new FilterOption { Value = m.ToString(), Label = $"Tháng {m}" });
+            cbFilterMonth.ItemsSource = monthItems;
+            cbFilterMonth.SelectedIndex = 0;
+
+            // Loại lịch
+            var typeItems = new List<FilterOption>
+            {
+                new FilterOption { Value = "Tất cả", Label = "Tất cả loại lịch" },
+                new FilterOption { Value = "Thứ 7", Label = "Thứ 7" },
+                new FilterOption { Value = "Ngày lễ", Label = "Ngày lễ" },
+                new FilterOption { Value = "Tết", Label = "Tết" },
+                new FilterOption { Value = "Khác", Label = "Khác" }
+            };
+            cbFilterType.ItemsSource = typeItems;
+            cbFilterType.SelectedIndex = 0;
+
+            cbLookupType.ItemsSource = typeItems;
+            cbLookupType.SelectedIndex = 0;
+
+            // Trạng thái
+            cbFilterStatus.ItemsSource = new List<FilterOption>
+            {
+                new FilterOption { Value = "Tất cả", Label = "Tất cả trạng thái" },
+                new FilterOption { Value = "Draft", Label = "Nháp (Draft)" },
+                new FilterOption { Value = "Confirmed", Label = "Đã xác nhận" }
+            };
+            cbFilterStatus.SelectedIndex = 0;
+
+            // Bộ phận cho tra cứu
+            var deptList = new List<string> { "Tất cả bộ phận" };
+            try
+            {
+                using var db = new AppDbContext();
+                var depts = db.Departments
+                    .Select(d => d.Name)
+                    .AsEnumerable()
+                    .OrderBy(n => DepartmentSorter.GetSortKey(n).Order)
+                    .ThenBy(n => DepartmentSorter.GetSortKey(n).Number)
+                    .ThenBy(n => n)
+                    .ToList();
+                deptList.AddRange(depts);
+            }
+            catch { }
+            cbLookupDepartment.ItemsSource = deptList;
+            cbLookupDepartment.SelectedIndex = 0;
+        }
+
+        private void ViewTab_Checked(object sender, RoutedEventArgs e)
+        {
+            if (!_isInitialized) return;
+            bool isSchedulesTab = rbTabSchedules.IsChecked == true;
+
+            filterSchedulesPanel.Visibility = isSchedulesTab ? Visibility.Visible : Visibility.Collapsed;
+            dgSchedules.Visibility = isSchedulesTab ? Visibility.Visible : Visibility.Collapsed;
+
+            filterLookupPanel.Visibility = isSchedulesTab ? Visibility.Collapsed : Visibility.Visible;
+            dgLookup.Visibility = isSchedulesTab ? Visibility.Collapsed : Visibility.Visible;
+
+            if (isSchedulesTab)
+            {
+                panelEmptyLookup.Visibility = Visibility.Collapsed;
+                LoadSchedules();
+            }
+            else
+            {
+                panelEmptySchedules.Visibility = Visibility.Collapsed;
+                LoadLookup();
+            }
+        }
+
+        private void ScheduleFilter_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isInitialized) LoadSchedules();
+        }
+
+        private void TxtSearchSchedule_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_isInitialized) LoadSchedules();
+        }
+
+        public void LoadSchedules()
+        {
+            if (!PermissionService.HasPermission(PermissionRegistry.Menu_DutySchedule))
+                return;
+
+            try
+            {
+                int? year = cbFilterYear.SelectedItem is FilterOption yOpt && int.TryParse(yOpt.Value, out int y) && y > 0 ? y : null;
+                int? month = cbFilterMonth.SelectedItem is FilterOption mOpt && int.TryParse(mOpt.Value, out int m) && m > 0 ? m : null;
+                string? type = cbFilterType.SelectedItem is FilterOption tOpt ? tOpt.Value : null;
+                string? status = cbFilterStatus.SelectedItem is FilterOption sOpt ? sOpt.Value : null;
+                string keyword = txtSearchSchedule.Text.Trim();
+
+                var dtos = DutyScheduleService.GetSchedules(year, type, status, keyword);
+                if (month.HasValue)
+                {
+                    dtos = dtos.Where(d =>
+                    {
+                        if (d.Month == month.Value) return true;
+                        if (d.StartDate.HasValue && d.EndDate.HasValue)
+                        {
+                            // Kiểm tra khoảng thời gian có giao với tháng đang lọc (hỗ trợ lịch kéo dài qua nhiều tháng)
+                            int targetYear = year ?? d.Year;
+                            var monthStart = new DateTime(targetYear, month.Value, 1);
+                            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+                            return d.StartDate.Value.Date <= monthEnd && d.EndDate.Value.Date >= monthStart;
+                        }
+                        return (d.StartDate.HasValue && d.StartDate.Value.Month == month.Value) ||
+                               (d.EndDate.HasValue && d.EndDate.Value.Month == month.Value);
+                    }).ToList();
+                }
+
+                _currentScheduleDtos = dtos;
+                bool canManage = PermissionService.HasPermission(PermissionRegistry.DutySchedule_Manage);
+
+                var rows = new List<ScheduleRowViewModel>();
+                for (int i = 0; i < dtos.Count; i++)
+                {
+                    var d = dtos[i];
+                    bool isDraft = string.Equals(d.Status, "Draft", StringComparison.OrdinalIgnoreCase);
+
+                    string timeRange = (d.StartDate.HasValue || d.EndDate.HasValue)
+                        ? $"{(d.StartDate.HasValue ? d.StartDate.Value.ToString("dd/MM/yyyy") : "?")} - {(d.EndDate.HasValue ? d.EndDate.Value.ToString("dd/MM/yyyy") : "?")}"
+                        : (d.Month.HasValue ? $"Tháng {d.Month:00}/{d.Year}" : $"Năm {d.Year}");
+
+                    var (typeBg, typeFg) = d.ScheduleType switch
+                    {
+                        "Ngày lễ" => (Color.FromRgb(254, 242, 242), Color.FromRgb(185, 28, 28)),
+                        "Tết" => (Color.FromRgb(255, 247, 237), Color.FromRgb(194, 65, 12)),
+                        "Khác" => (Color.FromRgb(241, 245, 249), Color.FromRgb(71, 85, 105)),
+                        _ => (Color.FromRgb(239, 246, 255), Color.FromRgb(29, 78, 216))
+                    };
+
+                    string docSub = string.IsNullOrWhiteSpace(d.DocumentNumber)
+                        ? (string.IsNullOrWhiteSpace(d.IssuingUnit) ? "" : d.IssuingUnit!)
+                        : $"Số TB: {d.DocumentNumber}" + (string.IsNullOrWhiteSpace(d.IssuingUnit) ? "" : $" • {d.IssuingUnit}");
+
+                    rows.Add(new ScheduleRowViewModel
+                    {
+                        STT = i + 1,
+                        Id = d.Id,
+                        Title = d.Title,
+                        ScheduleType = d.ScheduleType,
+                        TimeRangeText = timeRange,
+                        DateCount = d.DateCount,
+                        AssignedEntryCount = d.AssignedEntryCount,
+                        Status = d.Status,
+                        StatusText = isDraft ? "Nháp" : "Đã xác nhận",
+                        CreatedByDisplay = string.IsNullOrWhiteSpace(d.CreatedBy) ? "---" : d.CreatedBy!,
+                        CreatedAtText = d.CreatedAt.ToString("dd/MM/yyyy"),
+                        DocumentSubText = docSub,
+                        DocumentSubVisibility = string.IsNullOrWhiteSpace(docSub) ? Visibility.Collapsed : Visibility.Visible,
+                        TypeBg = new SolidColorBrush(typeBg),
+                        TypeFg = new SolidColorBrush(typeFg),
+                        StatusBg = new SolidColorBrush(isDraft ? Color.FromRgb(254, 243, 199) : Color.FromRgb(220, 252, 231)),
+                        StatusFg = new SolidColorBrush(isDraft ? Color.FromRgb(180, 83, 9) : Color.FromRgb(21, 128, 61)),
+                        EditVisibility = (canManage && isDraft) ? Visibility.Visible : Visibility.Collapsed,
+                        ConfirmVisibility = (canManage && isDraft) ? Visibility.Visible : Visibility.Collapsed,
+                        ReopenVisibility = (canManage && !isDraft) ? Visibility.Visible : Visibility.Collapsed,
+                        DeleteVisibility = (canManage && isDraft) ? Visibility.Visible : Visibility.Collapsed,
+                        SourceDto = d
+                    });
+                }
+
+                dgSchedules.ItemsSource = rows;
+                panelEmptySchedules.Visibility = (rbTabSchedules.IsChecked == true && rows.Count == 0)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+                panelEmptyLookup.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception ex)
+            {
+                new WarningWindow($"Lỗi tải danh sách lịch trực:\n{ex.Message}", "Lỗi") { Owner = Window.GetWindow(this) }.ShowDialog();
+            }
+        }
+
+        private void LookupFilter_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isInitialized && rbTabLookup.IsChecked == true) LoadLookup();
+        }
+
+        private void LookupDate_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isInitialized && rbTabLookup.IsChecked == true) LoadLookup();
+        }
+
+        private void TxtSearchLookup_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_isInitialized && rbTabLookup.IsChecked == true) LoadLookup();
+        }
+
+        private void BtnClearLookupFilter_Click(object sender, RoutedEventArgs e)
+        {
+            _isInitialized = false;
+            txtSearchLookup.Text = "";
+            cbLookupDepartment.SelectedIndex = 0;
+            cbLookupType.SelectedIndex = 0;
+            dpLookupFrom.SelectedDate = null;
+            dpLookupTo.SelectedDate = null;
+            chkLookupIncludeDraft.IsChecked = false;
+            _isInitialized = true;
+            LoadLookup();
+        }
+
+        private void LoadLookup()
+        {
+            if (!PermissionService.HasPermission(PermissionRegistry.Menu_DutySchedule))
+                return;
+
+            try
+            {
+                string? keyword = string.IsNullOrWhiteSpace(txtSearchLookup.Text) ? null : txtSearchLookup.Text.Trim();
+                string? dept = cbLookupDepartment.SelectedItem as string;
+                string? type = cbLookupType.SelectedItem is FilterOption tOpt ? tOpt.Value : null;
+                DateTime? fromDate = dpLookupFrom.SelectedDate?.Date;
+                DateTime? toDate = dpLookupTo.SelectedDate?.Date;
+                bool confirmedOnly = chkLookupIncludeDraft.IsChecked != true;
+
+                var list = DutyScheduleService.SearchAssignments(
+                    personnelId: null,
+                    keyword: keyword,
+                    department: dept,
+                    scheduleType: type,
+                    fromDate: fromDate,
+                    toDate: toDate,
+                    confirmedOnly: confirmedOnly);
+
+                var lookupRows = list.Select(r =>
+                {
+                    bool isDraft = string.Equals(r.ScheduleStatus, "Draft", StringComparison.OrdinalIgnoreCase);
+                    return new LookupRowViewModel
+                    {
+                        Date = r.Date,
+                        ScheduleTitle = r.ScheduleTitle,
+                        FullName = r.FullName,
+                        PositionDisplay = string.IsNullOrWhiteSpace(r.Position) ? "---" : r.Position!,
+                        DepartmentDisplay = string.IsNullOrWhiteSpace(r.Department) ? "---" : r.Department!,
+                        DutyContentDisplay = string.IsNullOrWhiteSpace(r.DutyContent) ? "---" : r.DutyContent!,
+                        StatusText = isDraft ? "Nháp" : "Đã xác nhận",
+                        StatusBg = new SolidColorBrush(isDraft ? Color.FromRgb(254, 243, 199) : Color.FromRgb(220, 252, 231)),
+                        StatusFg = new SolidColorBrush(isDraft ? Color.FromRgb(180, 83, 9) : Color.FromRgb(21, 128, 61))
+                    };
+                }).ToList();
+
+                dgLookup.ItemsSource = lookupRows;
+                panelEmptyLookup.Visibility = (rbTabLookup.IsChecked == true && lookupRows.Count == 0)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+                panelEmptySchedules.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception ex)
+            {
+                new WarningWindow($"Lỗi tra cứu lịch trực:\n{ex.Message}", "Lỗi") { Owner = Window.GetWindow(this) }.ShowDialog();
+            }
+        }
+
+        private const long MaxPdfFileSizeBytes = 50L * 1024 * 1024;
+
+        internal static string? ValidatePdfFileBeforeRead(string filePath, long maxFileSizeBytes = MaxPdfFileSizeBytes)
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+                return "Đường dẫn tệp PDF không hợp lệ.";
+
+            var fi = new FileInfo(filePath);
+            if (!fi.Exists)
+                return "Không tìm thấy tệp PDF đã chọn. Vui lòng kiểm tra lại đường dẫn tệp.";
+
+            if (fi.Length == 0)
+                return "Tệp PDF rỗng (0 byte), không thể nhập dữ liệu.";
+
+            if (fi.Length > maxFileSizeBytes)
+                return $"Dung lượng tệp PDF ({fi.Length / (1024.0 * 1024.0):0.00} MB) vượt quá giới hạn tối đa {maxFileSizeBytes / (1024 * 1024)} MB.";
+
+            return null;
+        }
+
+        private async void BtnImportPdf_Click(object sender, RoutedEventArgs e)
+        {
+            var ownerWin = Window.GetWindow(this);
+            if (!PermissionService.CheckPermissionOrAlert(ownerWin, PermissionRegistry.DutySchedule_ImportPdf, "Nhập lịch trực từ file PDF"))
+                return;
+
+            var dlg = new OpenFileDialog
+            {
+                Title = "Chọn file PDF thông báo lịch trực cơ quan",
+                Filter = "Tài liệu PDF (*.pdf)|*.pdf",
+                Multiselect = false
+            };
+
+            if (dlg.ShowDialog(ownerWin) != true)
+                return;
+
+            string filePath = dlg.FileName;
+            string fileName = Path.GetFileName(filePath);
+
+            string? validationError = ValidatePdfFileBeforeRead(filePath);
+            if (validationError != null)
+            {
+                new WarningWindow(validationError, "Tệp PDF không hợp lệ") { Owner = ownerWin }.ShowDialog();
+                return;
+            }
+
+            _importCts?.Cancel();
+            _importCts?.Dispose();
+            _importCts = new CancellationTokenSource();
+
+            try
+            {
+                var fi = new FileInfo(filePath);
+                string sizeText = fi.Length >= 1024 * 1024
+                    ? $"{fi.Length / 1024.0 / 1024.0:0.00} MB"
+                    : $"{Math.Max(1, fi.Length / 1024)} KB";
+
+                txtImportFileInfo.Text = $"Tệp: {fileName} ({sizeText})";
+                txtImportStatus.Text = "Bước 1/2: Đang đọc nội dung văn bản và kiểm tra OCR (nếu là bản scan)...";
+                panelImportLoading.Visibility = Visibility.Visible;
+
+                byte[] pdfBytes = await File.ReadAllBytesAsync(filePath, _importCts.Token);
+                var extraction = await PdfDocumentReaderService.ExtractFromBytesAsync(pdfBytes, fileName, cancellationToken: _importCts.Token);
+
+                if (extraction.Status == PdfExtractionStatus.Failed)
+                {
+                    panelImportLoading.Visibility = Visibility.Collapsed;
+                    string pageErr = string.Join("\n", extraction.Pages.Where(p => !string.IsNullOrWhiteSpace(p.ErrorMessage)).Select(p => $"• Trang {p.PageNumber}: {p.ErrorMessage}"));
+                    string detail = string.IsNullOrWhiteSpace(extraction.ErrorMessage) ? pageErr : extraction.ErrorMessage!;
+                    new WarningWindow($"Không thể đọc file PDF:\n\n{detail}", "Lỗi đọc PDF") { Owner = ownerWin }.ShowDialog();
+                    return;
+                }
+
+                txtImportStatus.Text = "Bước 2/2: Đang phân tích cấu trúc bảng, cột ngày trực và dấu X...";
+                var parsed = await Task.Run(() => DutyScheduleDocumentParserService.Parse(extraction), _importCts.Token);
+                panelImportLoading.Visibility = Visibility.Collapsed;
+
+                if (extraction.Status == PdfExtractionStatus.PartialSuccess)
+                {
+                    parsed.Warnings.Add($"Chỉ trích xuất được một phần dữ liệu ({extraction.FailedPageCount}/{extraction.TotalPages} trang lỗi). Vui lòng kiểm tra kỹ trước khi lưu.");
+                }
+
+                if (!parsed.IsSuccess)
+                {
+                    string warnMsg = parsed.Warnings.Count > 0
+                        ? string.Join("\n", parsed.Warnings.Select(w => "• " + w))
+                        : "Không phát hiện được bảng phân công lịch trực trong file PDF.";
+
+                    var askManual = new ConfirmWindow(
+                        $"Không thể tự động nhận diện đầy đủ bảng phân công:\n\n{warnMsg}\n\nBạn có muốn mở màn hình Review để kiểm tra và nhập bổ sung thủ công (vẫn đính kèm file PDF gốc) không?",
+                        "Không phát hiện bảng phân công") { Owner = ownerWin };
+
+                    if (askManual.ShowDialog() != true)
+                        return;
+                }
+
+                var reviewDlg = new DutyScheduleImportReviewDialog(parsed, extraction, pdfBytes, fileName)
+                {
+                    Owner = ownerWin
+                };
+
+                if (reviewDlg.ShowDialog() == true && reviewDlg.CreatedScheduleId > 0)
+                {
+                    rbTabSchedules.IsChecked = true;
+                    LoadSchedules();
+                    new SuccessWindow("Đã lưu đợt lịch trực mới từ PDF ở trạng thái Nháp (Draft)!", "Nhập PDF thành công")
+                    { Owner = ownerWin }.ShowDialog();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                panelImportLoading.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception ex)
+            {
+                panelImportLoading.Visibility = Visibility.Collapsed;
+                new WarningWindow($"Đã xảy ra lỗi khi xử lý file PDF:\n{ex.Message}", "Lỗi") { Owner = ownerWin }.ShowDialog();
+            }
+        }
+
+        private void BtnCancelImportPdf_Click(object sender, RoutedEventArgs e)
+        {
+            _importCts?.Cancel();
+            panelImportLoading.Visibility = Visibility.Collapsed;
+        }
+
+        private void BtnCreateSchedule_Click(object sender, RoutedEventArgs e)
+        {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.DutySchedule_Manage, "Tạo đợt lịch trực mới"))
+                return;
+
+            var dlg = new DutyScheduleEditDialog(null) { Owner = Window.GetWindow(this) };
+            if (dlg.ShowDialog() == true && dlg.CreatedScheduleId > 0)
+            {
+                LoadSchedules();
+                OpenDetailDialog(dlg.CreatedScheduleId);
+            }
+        }
+
+        private void DgSchedules_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (dgSchedules.SelectedItem is ScheduleRowViewModel row)
+                OpenDetailDialog(row.Id);
+        }
+
+        private void BtnViewSchedule_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is int id)
+                OpenDetailDialog(id);
+        }
+
+        private void OpenDetailDialog(int scheduleId)
+        {
+            var detail = new DutyScheduleDetailDialog(scheduleId) { Owner = Window.GetWindow(this) };
+            detail.ShowDialog();
+            if (detail.HasChanges)
+                LoadSchedules();
+        }
+
+        private void BtnEditSchedule_Click(object sender, RoutedEventArgs e)
+        {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.DutySchedule_Manage, "Cập nhật thông tin đợt lịch trực"))
+                return;
+
+            if (sender is Button btn && btn.Tag is int id)
+            {
+                var dto = _currentScheduleDtos.FirstOrDefault(x => x.Id == id);
+                if (dto == null) return;
+
+                var dlg = new DutyScheduleEditDialog(dto) { Owner = Window.GetWindow(this) };
+                if (dlg.ShowDialog() == true)
+                    LoadSchedules();
+            }
+        }
+
+        private void BtnConfirmScheduleRow_Click(object sender, RoutedEventArgs e)
+        {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.DutySchedule_Manage, "Xác nhận đợt lịch trực"))
+                return;
+
+            if (sender is Button btn && btn.Tag is int id)
+            {
+                var dto = _currentScheduleDtos.FirstOrDefault(x => x.Id == id);
+                if (dto == null) return;
+
+                if (dto.DateCount == 0)
+                {
+                    new WarningWindow("Đợt lịch trực chưa có ngày trực nào. Vui lòng mở Chi tiết để khai báo ngày trực trước khi xác nhận.", "Chưa đủ dữ liệu")
+                    { Owner = Window.GetWindow(this) }.ShowDialog();
+                    return;
+                }
+
+                var confirm = new ConfirmWindow($"Bạn có chắc chắn muốn xác nhận chính thức đợt lịch:\n\n• {dto.Title}?", "Xác nhận lịch trực")
+                { Owner = Window.GetWindow(this) };
+                if (confirm.ShowDialog() != true) return;
+
+                try
+                {
+                    DutyScheduleService.ConfirmSchedule(id);
+                    LoadSchedules();
+                }
+                catch (Exception ex)
+                {
+                    new WarningWindow($"Không thể xác nhận:\n{ex.Message}", "Lỗi") { Owner = Window.GetWindow(this) }.ShowDialog();
+                }
+            }
+        }
+
+        private void BtnReopenScheduleRow_Click(object sender, RoutedEventArgs e)
+        {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.DutySchedule_Manage, "Mở lại đợt lịch trực dạng nháp"))
+                return;
+
+            if (sender is Button btn && btn.Tag is int id)
+            {
+                var dto = _currentScheduleDtos.FirstOrDefault(x => x.Id == id);
+                if (dto == null) return;
+
+                var confirm = new ConfirmWindow($"Mở lại đợt lịch \"{dto.Title}\" về trạng thái Nháp để chỉnh sửa?", "Mở lại dạng nháp")
+                { Owner = Window.GetWindow(this) };
+                if (confirm.ShowDialog() != true) return;
+
+                try
+                {
+                    DutyScheduleService.ReopenAsDraft(id);
+                    LoadSchedules();
+                }
+                catch (Exception ex)
+                {
+                    new WarningWindow($"Không thể mở lại:\n{ex.Message}", "Lỗi") { Owner = Window.GetWindow(this) }.ShowDialog();
+                }
+            }
+        }
+
+        private void BtnDeleteSchedule_Click(object sender, RoutedEventArgs e)
+        {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.DutySchedule_Manage, "Xóa đợt lịch trực"))
+                return;
+
+            if (sender is Button btn && btn.Tag is int id)
+            {
+                var dto = _currentScheduleDtos.FirstOrDefault(x => x.Id == id);
+                if (dto == null) return;
+
+                var confirm = new ConfirmWindow(
+                    $"Bạn có chắc chắn muốn xóa đợt lịch trực:\n\n• {dto.Title}\n\nToàn bộ ngày trực và phân công trong đợt này sẽ bị xóa.",
+                    "Xác nhận xóa")
+                { Owner = Window.GetWindow(this) };
+                if (confirm.ShowDialog() != true) return;
+
+                try
+                {
+                    DutyScheduleService.DeleteSchedule(id, allowDeleteConfirmed: false);
+                    LoadSchedules();
+                }
+                catch (Exception ex)
+                {
+                    new WarningWindow($"Không thể xóa đợt lịch trực:\n{ex.Message}", "Lỗi") { Owner = Window.GetWindow(this) }.ShowDialog();
+                }
+            }
+        }
+    }
+}

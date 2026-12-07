@@ -6,6 +6,7 @@ namespace TaxPersonnelManagement.Views
     public partial class UpdateNotificationWindow : Window
     {
         private readonly UpdateInfoEventArgs _args;
+        private bool _isUpdating = false;
 
         public UpdateNotificationWindow(UpdateInfoEventArgs args)
         {
@@ -55,14 +56,64 @@ namespace TaxPersonnelManagement.Views
             this.Close();
         }
 
-        private void btnUpdate_Click(object sender, RoutedEventArgs e)
+        internal static async System.Threading.Tasks.Task<(bool UpdateShutdownSucceeded, App.UpdateBackupResult BackupResult)> ExecuteUpdateFlowAsync(
+            System.Func<System.Threading.Tasks.Task<App.UpdateBackupResult>> backupExecutor,
+            System.Func<bool> downloadUpdateExecutor,
+            System.Func<System.Threading.Tasks.Task<App.ShutdownResult>> shutdownExecutor)
         {
-            // Tự động sao lưu dữ liệu trước khi thực hiện cập nhật
-            App.PerformBackup("auto_update");
+            var backupRes = await backupExecutor().ConfigureAwait(false);
+            if (!backupRes.Succeeded)
+                return (false, backupRes);
 
-            if (AutoUpdater.DownloadUpdate(_args))
+            if (downloadUpdateExecutor())
             {
-                Application.Current.Shutdown();
+                var res = await shutdownExecutor().ConfigureAwait(false);
+                return (res.Succeeded, backupRes);
+            }
+
+            return (false, backupRes);
+        }
+
+        private async void btnUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdating)
+                return;
+
+            _isUpdating = true;
+            btnUpdate.IsEnabled = false;
+            btnLater.IsEnabled = false;
+            bool updateShutdownSucceeded = false;
+
+            try
+            {
+                var (succeeded, backupRes) = await ExecuteUpdateFlowAsync(
+                    () => App.TryCreateSafeUpdateBackupAsync("auto_update"),
+                    () => AutoUpdater.DownloadUpdate(_args),
+                    () => App.RequestCoordinatedShutdownAsync(App.ShutdownReason.UpdateExit));
+
+                updateShutdownSucceeded = succeeded;
+
+                if (!backupRes.Succeeded)
+                {
+                    var warn = new WarningWindow(
+                        $"Không thể sao lưu dữ liệu an toàn trước khi cập nhật:\n{backupRes.Message}\n\nQuá trình tải cập nhật đã bị hủy để bảo vệ dữ liệu.",
+                        "Lỗi Sao Lưu Trước Cập Nhật");
+                    warn.Owner = this;
+                    warn.ShowDialog();
+                }
+            }
+            catch (System.Exception ex)
+            {
+                App.DebugLog($"UpdateNotificationWindow error: {ex.Message}");
+            }
+            finally
+            {
+                if (!updateShutdownSucceeded)
+                {
+                    _isUpdating = false;
+                    btnUpdate.IsEnabled = true;
+                    btnLater.IsEnabled = true;
+                }
             }
         }
 
