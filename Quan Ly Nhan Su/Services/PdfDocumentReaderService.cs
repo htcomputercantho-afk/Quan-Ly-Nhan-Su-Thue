@@ -178,7 +178,8 @@ namespace TaxPersonnelManagement.Services
                                 var renderOpts = new RenderOptions
                                 {
                                     Dpi = options.OcrDpi,
-                                    WithAnnotations = true
+                                    WithAnnotations = true,
+                                    WithFormFill = true
                                 };
 
                                 using SKBitmap bitmap = Conversion.ToImage(pdfBytes, pageNumber - 1, password: null, options: renderOpts);
@@ -392,6 +393,139 @@ namespace TaxPersonnelManagement.Services
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// OCR riêng vùng số công văn ở góc trên trái trang 1 ở độ phân giải cao (400 DPI),
+        /// ưu tiên cắt đúng khoảng giữa "Số:" và "/TB-..." để tránh nhiễu từ dòng tiêu đề phía trên.
+        /// </summary>
+        internal static string? TryExtractHeaderDocumentNumberWithOcr(
+            byte[] pdfBytes,
+            string? existingSuffix = null,
+            PdfPageExtractionResult? page1 = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (pdfBytes == null || pdfBytes.Length < 8 || !HasPdfHeader(pdfBytes))
+                return null;
+
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var renderOpts = new RenderOptions
+                {
+                    Dpi = 400,
+                    WithAnnotations = true,
+                    WithFormFill = true
+                };
+                using SKBitmap fullPage = Conversion.ToImage(pdfBytes, 0, password: null, options: renderOpts);
+
+                // 1. Nếu có tọa độ text block của "Số:" và "/..." trên trang 1 -> cắt chính xác khoảng trống chứa số
+                if (page1 != null && page1.PageWidth > 0 && page1.PageHeight > 0 && page1.TextBlocks.Count > 0)
+                {
+                    double midX = page1.PageWidth * 0.55;
+                    var headerBlocks = page1.TextBlocks.Where(b => b.X < midX && b.Y < 220).ToList();
+                    var slashBlock = headerBlocks.FirstOrDefault(b => b.Text.Contains('/') && !b.Text.Contains("http", StringComparison.OrdinalIgnoreCase));
+                    var soBlock = headerBlocks.FirstOrDefault(b =>
+                        b.Text.StartsWith("Số", StringComparison.OrdinalIgnoreCase) ||
+                        b.Text.Equals("So:", StringComparison.OrdinalIgnoreCase) ||
+                        b.Text.Equals("Số:", StringComparison.OrdinalIgnoreCase));
+
+                    double scaleX = fullPage.Width / page1.PageWidth;
+                    double scaleY = fullPage.Height / page1.PageHeight;
+
+                    if (soBlock != null && slashBlock != null && slashBlock.X > soBlock.X + soBlock.Width)
+                    {
+                        double minY = Math.Min(soBlock.Y, slashBlock.Y) - 3;
+                        double maxY = Math.Max(soBlock.Y + soBlock.Height, slashBlock.Y + slashBlock.Height) + 5;
+                        double gapStartX = soBlock.X + soBlock.Width + 1;
+                        double gapEndX = slashBlock.X - 1;
+
+                        if (gapEndX > gapStartX + 4)
+                        {
+                            int rx = Math.Max(0, (int)(gapStartX * scaleX));
+                            int ry = Math.Max(0, (int)(minY * scaleY));
+                            int rw = Math.Min(fullPage.Width - rx, Math.Max(16, (int)((gapEndX - gapStartX) * scaleX)));
+                            int rh = Math.Min(fullPage.Height - ry, Math.Max(16, (int)((maxY - minY) * scaleY)));
+
+                            using var gapBmp = CropBitmap(fullPage, rx, ry, rw, rh, padding: 20);
+                            using var engOcr = new PdfOcrService(null, "eng", enablePreprocessing: false);
+                            string gapText = engOcr.RecognizeSingleLine(gapBmp, "0123456789", cancellationToken);
+                            string digits = System.Text.RegularExpressions.Regex.Replace(gapText ?? string.Empty, @"\D+", "");
+                            if (!string.IsNullOrEmpty(digits) && digits.Length <= 6 && !string.IsNullOrWhiteSpace(existingSuffix))
+                            {
+                                return digits + existingSuffix;
+                            }
+                        }
+                    }
+
+                    // Fallback theo dòng chứa slashBlock / soBlock (tránh dòng "THUẾ CƠ SỞ 1" phía trên)
+                    var anchor = slashBlock ?? soBlock;
+                    if (anchor != null)
+                    {
+                        int rx = 0;
+                        int ry = Math.Max(0, (int)((anchor.Y - 10) * scaleY));
+                        int rw = Math.Min(fullPage.Width, Math.Max(60, (int)(midX * scaleX)));
+                        int rh = Math.Min(fullPage.Height - ry, Math.Max(24, (int)((anchor.Height + 20) * scaleY)));
+
+                        using var lineBmp = CropBitmap(fullPage, rx, ry, rw, rh);
+                        using var engOcr = new PdfOcrService(null, "eng", enablePreprocessing: false);
+                        string lineText = engOcr.RecognizeSingleLine(lineBmp, "0123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-So: ", cancellationToken);
+                        if (DutyScheduleDocumentParserService.TryExtractDocumentNumberFromText(lineText, out string lineNum) &&
+                            !lineNum.StartsWith("/"))
+                        {
+                            return lineNum;
+                        }
+                        if (!string.IsNullOrWhiteSpace(existingSuffix) && existingSuffix.StartsWith("/"))
+                        {
+                            var dm = System.Text.RegularExpressions.Regex.Match(lineText ?? string.Empty, @"(\d{1,5})\s*(?=/)");
+                            if (dm.Success)
+                                return dm.Groups[1].Value + existingSuffix;
+                        }
+                    }
+                }
+
+                // 2. Fallback chung cho PDF scan toàn trang (không có TextBlocks tọa độ)
+                int cropW = Math.Max(100, (int)(fullPage.Width * 0.58));
+                int cropH = Math.Max(80, (int)(fullPage.Height * 0.25));
+                using var cropped = CropBitmap(fullPage, 0, 0, cropW, cropH);
+
+                using var ocrService = new PdfOcrService(null, "eng", enablePreprocessing: true);
+                var (ocrText, _) = ocrService.RecognizeBitmap(cropped, 1, cancellationToken);
+                if (string.IsNullOrWhiteSpace(ocrText))
+                    return null;
+
+                if (DutyScheduleDocumentParserService.TryExtractDocumentNumberFromText(ocrText, out string fullNum) &&
+                    !fullNum.StartsWith("/"))
+                {
+                    return fullNum;
+                }
+
+                if (!string.IsNullOrWhiteSpace(existingSuffix) && existingSuffix.StartsWith("/"))
+                {
+                    var digitsMatch = System.Text.RegularExpressions.Regex.Match(
+                        ocrText,
+                        @"(?:So|S6|S[ốo])?\s*:?\s*(\d{1,5})\s*(?=/)",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (digitsMatch.Success)
+                        return digitsMatch.Groups[1].Value + existingSuffix;
+                }
+            }
+            catch
+            {
+            }
+
+            return null;
+        }
+
+        private static SKBitmap CropBitmap(SKBitmap source, int x, int y, int width, int height, int padding = 0)
+        {
+            var cropped = new SKBitmap(width + padding * 2, height + padding * 2, SKColorType.Rgba8888, SKAlphaType.Opaque);
+            using var canvas = new SKCanvas(cropped);
+            using var img = SKImage.FromBitmap(source);
+            canvas.Clear(SKColors.White);
+            canvas.DrawImage(img, new SKRect(x, y, x + width, y + height), new SKRect(padding, padding, padding + width, padding + height), SKSamplingOptions.Default);
+            canvas.Flush();
+            return cropped;
         }
 
         private static bool HasPdfHeader(byte[] bytes)

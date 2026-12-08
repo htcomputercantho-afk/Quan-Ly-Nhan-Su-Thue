@@ -93,6 +93,33 @@ namespace TaxPersonnelManagement.Views
         public string DisplayBirthDate => Personnel?.DateOfBirth.HasValue == true ? Personnel.DateOfBirth.Value.ToString("dd/MM/yyyy") : "-";
         public string DisplayStaffId => string.IsNullOrWhiteSpace(Personnel?.StaffId) ? (string.IsNullOrWhiteSpace(Personnel?.IdentityCardNumber) ? "CB" + Id : Personnel.IdentityCardNumber) : Personnel.StaffId;
         public string DisplayPosition => string.IsNullOrWhiteSpace(Personnel?.Position) ? "Công chức" : Personnel.Position;
+        public bool HasPositionDuration => Personnel?.PositionDecisionDate.HasValue == true;
+        public string DisplayPositionDuration
+        {
+            get
+            {
+                if (Personnel?.PositionDecisionDate == null) return "-";
+                DateTime start = Personnel.PositionDecisionDate.Value;
+                DateTime referenceDate = DateTime.Now;
+                DateTime targetEnd = Personnel.DisplayPositionCalculationDate < referenceDate
+                    ? Personnel.DisplayPositionCalculationDate
+                    : referenceDate;
+
+                if (targetEnd < start) return "0 năm 0 tháng";
+
+                int years = targetEnd.Year - start.Year;
+                if (start.Date > targetEnd.AddYears(-years)) years--;
+
+                DateTime tmpDate = start.AddYears(years);
+                int months = 0;
+                while (tmpDate.AddMonths(1) <= targetEnd)
+                {
+                    months++;
+                    tmpDate = tmpDate.AddMonths(1);
+                }
+                return $"{years} năm {months} tháng";
+            }
+        }
         public string DisplayDecisionSummary
         {
             get
@@ -750,9 +777,20 @@ namespace TaxPersonnelManagement.Views
 
         private void ExportToExcelReport(List<RotationRowViewModel> inPlanItems, List<RotationRowViewModel> outPlanItems, string filePath)
         {
+            List<Personnel> activePersonnel;
+            using (var db = new AppDbContext())
+            {
+                activePersonnel = db.Personnel
+                    .AsNoTracking()
+                    .Where(p => string.IsNullOrEmpty(p.Status) || p.Status == "Đang công tác")
+                    .ToList();
+            }
+
+            var pendingAll = inPlanItems.Concat(outPlanItems).Where(x => !x.IsCompleted).ToList();
+
             using var workbook = new XLWorkbook();
 
-            // SHEET 1: Báo Cáo Tổng Hợp & Thống Kê (Trả lời trực tiếp các câu hỏi)
+            // SHEET 1: Báo Cáo Tổng Hợp & Thống Kê
             CreateSummaryReportSheet(workbook, inPlanItems, outPlanItems);
 
             // SHEET 2: Danh sách đầy đủ Trong Kế Hoạch
@@ -760,6 +798,12 @@ namespace TaxPersonnelManagement.Views
 
             // SHEET 3: Danh sách đầy đủ Ngoài Kế Hoạch
             CreateDetailedSheet(workbook, "Ngoài Kế Hoạch", "DANH SÁCH ĐIỀU ĐỘNG, LUÂN CHUYỂN NGOÀI KẾ HOẠCH", outPlanItems, "#7C3AED");
+
+            // SHEET 4: Bảng thống kê Tăng, giảm theo tổ (dự kiến)
+            CreateIncreaseDecreaseSheet(workbook, activePersonnel, pendingAll);
+
+            // SHEET 5: Danh sách công chức Trước và Sau sắp xếp (dự kiến)
+            CreateAfterArrangementSheet(workbook, activePersonnel, pendingAll);
 
             workbook.SaveAs(filePath);
         }
@@ -925,17 +969,17 @@ namespace TaxPersonnelManagement.Views
 
             // --- BẢNG II: TRONG KẾ HOẠCH CHƯA THỰC HIỆN ({pendingInPlan} NGƯỜI) ---
             curRow += 2;
-            RenderSectionTitle(ws, curRow, $"II. DANH SÁCH CÔNG CHỨC TRONG KẾ HOẠCH CHƯA THỰC HIỆN LUÂN CHUYỂN, ĐIỀU ĐỘNG ({pendingInPlan} người)", "#B45309");
+            RenderSectionTitle(ws, curRow, $"II. DANH SÁCH CÔNG CHỨC TRONG KẾ HOẠCH CHƯA THỰC HIỆN LUÂN CHUYỂN, ĐIỀU ĐỘNG ({pendingInPlan} người)", "#B45309", 12);
 
             curRow++;
-            var headersPending = new[] { "STT", "Họ và tên", "Số CCCD", "Ngày sinh", "Giới tính", "Đơn vị hiện tại", "Bộ phận dự kiến đến", "Loại hình", "Trạng thái", "Ngày hiệu lực dự kiến", "Ghi chú" };
+            var headersPending = new[] { "STT", "Họ và tên", "Số CCCD", "Ngày sinh", "Giới tính", "Đơn vị hiện tại", "Bộ phận dự kiến đến", "Năm giữ vị trí công tác", "Loại hình", "Trạng thái", "Ngày hiệu lực dự kiến", "Ghi chú" };
             RenderTableHeader(ws, curRow, headersPending, "#92400E");
 
             int tbl2Start = curRow + 1;
             if (pendingInPlanList.Count == 0)
             {
                 curRow++;
-                ws.Range(curRow, 1, curRow, 11).Merge().Value = "✓ 100% công chức thuộc diện theo kế hoạch đều đã hoàn thành điều động, luân chuyển.";
+                ws.Range(curRow, 1, curRow, 12).Merge().Value = "✓ 100% công chức thuộc diện theo kế hoạch đều đã hoàn thành điều động, luân chuyển.";
                 ws.Cell(curRow, 1).Style.Font.Italic = true;
                 ws.Cell(curRow, 1).Style.Font.FontColor = XLColor.FromHtml("#059669");
                 ws.Cell(curRow, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -950,7 +994,7 @@ namespace TaxPersonnelManagement.Views
                     FillRowData(ws, curRow, i + 1, r, isCompletedTable: false);
                 }
             }
-            FormatTableRange(ws, tbl2Start - 1, 1, curRow, 11);
+            FormatTableRange(ws, tbl2Start - 1, 1, curRow, 12);
 
             // --- BẢNG III: NGOÀI KẾ HOẠCH ĐÃ THỰC HIỆN ({completedOutPlan} NGƯỜI) ---
             curRow += 2;
@@ -988,10 +1032,11 @@ namespace TaxPersonnelManagement.Views
             ws.Column(5).Width = 11;    // Giới tính
             ws.Column(6).Width = 25;    // Đơn vị chuyển đi
             ws.Column(7).Width = 25;    // Bộ phận đến
-            ws.Column(8).Width = 15;    // Loại hình
-            ws.Column(9).Width = 20;    // Số QĐ / Trạng thái
-            ws.Column(10).Width = 15;   // Ngày ra QĐ
-            ws.Column(11).Width = 24;   // Ghi chú
+            ws.Column(8).Width = 22;    // Năm giữ vị trí công tác / Loại hình
+            ws.Column(9).Width = 18;    // Loại hình / Số QĐ
+            ws.Column(10).Width = 18;   // Trạng thái / Ngày ra QĐ
+            ws.Column(11).Width = 20;   // Ngày hiệu lực / Ghi chú
+            ws.Column(12).Width = 24;   // Ghi chú (Bảng II)
         }
 
         private void CreateDetailedSheet(XLWorkbook workbook, string sheetName, string title, List<RotationRowViewModel> items, string primaryColor)
@@ -1015,7 +1060,7 @@ namespace TaxPersonnelManagement.Views
             ws.Row(2).Height = 18;
 
             int headerRow = 4;
-            var headers = new[] { "STT", "Họ và tên", "Số CCCD", "Ngày sinh", "Giới tính", "Đơn vị hiện tại / Chuyển đi", "Bộ phận dự kiến / Đến", "Loại hình", "Trạng thái", "Số Quyết định", "Ngày ra QĐ", "Ghi chú" };
+            var headers = new[] { "STT", "Họ và tên", "Số CCCD", "Ngày sinh", "Giới tính", "Đơn vị hiện tại / Chuyển đi", "Bộ phận dự kiến / Đến", "Năm giữ vị trí công tác", "Loại hình", "Trạng thái", "Số Quyết định", "Ngày ra QĐ", "Ghi chú" };
             
             for (int col = 1; col <= headers.Length; col++)
             {
@@ -1043,26 +1088,37 @@ namespace TaxPersonnelManagement.Views
                 ws.Cell(row, 5).Value = r.Personnel?.Gender ?? "";
                 ws.Cell(row, 6).Value = !string.IsNullOrEmpty(r.FromDepartment) ? r.FromDepartment : (r.Personnel?.Department ?? "");
                 ws.Cell(row, 7).Value = r.ToDepartment ?? "";
-                ws.Cell(row, 8).Value = r.RotationType;
 
-                var statusCell = ws.Cell(row, 9);
+                // Chỉ hiển thị Năm giữ vị trí công tác đối với các trường hợp Chưa thực hiện
+                var durCell = ws.Cell(row, 8);
+                durCell.Value = r.IsCompleted ? "" : r.DisplayPositionDuration;
+                durCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                if (!r.IsCompleted && r.HasPositionDuration)
+                {
+                    durCell.Style.Font.Bold = true;
+                    durCell.Style.Font.FontColor = XLColor.FromHtml("#0288D1");
+                }
+
+                ws.Cell(row, 9).Value = r.RotationType;
+
+                var statusCell = ws.Cell(row, 10);
                 statusCell.Value = r.IsCompleted ? "Đã thực hiện" : "Chưa thực hiện";
                 statusCell.Style.Font.Bold = true;
                 statusCell.Style.Font.FontColor = r.IsCompleted ? XLColor.FromHtml("#059669") : XLColor.FromHtml("#D97706");
 
-                ws.Cell(row, 10).Value = r.DecisionNumber ?? "";
-                ws.Cell(row, 11).Value = r.DecisionDate?.ToString("dd/MM/yyyy") ?? "";
-                ws.Cell(row, 12).Value = r.Note ?? "";
+                ws.Cell(row, 11).Value = r.DecisionNumber ?? "";
+                ws.Cell(row, 12).Value = r.DecisionDate?.ToString("dd/MM/yyyy") ?? "";
+                ws.Cell(row, 13).Value = r.Note ?? "";
 
                 // Căn chỉnh
                 ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 ws.Cell(row, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 ws.Cell(row, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 ws.Cell(row, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                ws.Cell(row, 8).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 ws.Cell(row, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 ws.Cell(row, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                ws.Cell(row, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
                 ws.Row(row).Height = 22;
                 ws.Row(row).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
@@ -1089,17 +1145,18 @@ namespace TaxPersonnelManagement.Views
             ws.Column(5).Width = 11;
             ws.Column(6).Width = 25;
             ws.Column(7).Width = 25;
-            ws.Column(8).Width = 14;
-            ws.Column(9).Width = 16;
-            ws.Column(10).Width = 18;
-            ws.Column(11).Width = 14;
-            ws.Column(12).Width = 24;
+            ws.Column(8).Width = 22;
+            ws.Column(9).Width = 14;
+            ws.Column(10).Width = 16;
+            ws.Column(11).Width = 18;
+            ws.Column(12).Width = 14;
+            ws.Column(13).Width = 24;
         }
 
-        private void RenderSectionTitle(IXLWorksheet ws, int row, string title, string colorHex)
+        private void RenderSectionTitle(IXLWorksheet ws, int row, string title, string colorHex, int colCount = 11)
         {
-            ws.Range(row, 1, row, 11).Merge().Value = title;
-            var range = ws.Range(row, 1, row, 11);
+            ws.Range(row, 1, row, colCount).Merge().Value = title;
+            var range = ws.Range(row, 1, row, colCount);
             range.Style.Font.Bold = true;
             range.Style.Font.FontSize = 11;
             range.Style.Font.FontColor = XLColor.White;
@@ -1140,19 +1197,37 @@ namespace TaxPersonnelManagement.Views
 
             if (isCompletedTable)
             {
+                ws.Cell(row, 8).Value = r.RotationType;
                 ws.Cell(row, 9).Value = r.DecisionNumber ?? "";
                 ws.Cell(row, 10).Value = r.DecisionDate?.ToString("dd/MM/yyyy") ?? "";
                 ws.Cell(row, 11).Value = r.Note ?? "";
+                ws.Cell(row, 8).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                ws.Cell(row, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             }
             else
             {
-                var statusCell = ws.Cell(row, 9);
+                var durCell = ws.Cell(row, 8);
+                durCell.Value = r.DisplayPositionDuration;
+                durCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                if (r.HasPositionDuration)
+                {
+                    durCell.Style.Font.Bold = true;
+                    durCell.Style.Font.FontColor = XLColor.FromHtml("#0288D1");
+                }
+
+                ws.Cell(row, 9).Value = r.RotationType;
+                ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+                var statusCell = ws.Cell(row, 10);
                 statusCell.Value = "Chưa thực hiện";
                 statusCell.Style.Font.Bold = true;
                 statusCell.Style.Font.FontColor = XLColor.FromHtml("#D97706");
+                statusCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
-                ws.Cell(row, 10).Value = r.EffectiveDate?.ToString("dd/MM/yyyy") ?? "";
-                ws.Cell(row, 11).Value = r.Note ?? "";
+                ws.Cell(row, 11).Value = r.EffectiveDate?.ToString("dd/MM/yyyy") ?? "";
+                ws.Cell(row, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                ws.Cell(row, 12).Value = r.Note ?? "";
             }
 
             // Căn chỉnh
@@ -1160,15 +1235,328 @@ namespace TaxPersonnelManagement.Views
             ws.Cell(row, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             ws.Cell(row, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             ws.Cell(row, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            ws.Cell(row, 8).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            ws.Cell(row, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
             ws.Row(row).Height = 21;
             ws.Row(row).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
             if (stt % 2 == 0)
                 ws.Row(row).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
+        }
+
+        private static List<string> BuildOrderedTeams(List<Personnel> activePersonnel, List<RotationRowViewModel> pendingRotations, bool summaryOrder)
+        {
+            var preferredOrder = summaryOrder
+                ? new[]
+                {
+                    "Tổ Hành chính, tổng hợp",
+                    "Tổ Quản lý các khoản thu khác",
+                    "Tổ Kiểm tra số 1",
+                    "Tổ Kiểm tra số 2",
+                    "Tổ Kiểm tra số 3",
+                    "Tổ Nghiệp vụ, dự toán, pháp chế",
+                    "Tổ Quản lý, hỗ trợ doanh nghiệp số 1",
+                    "Tổ Quản lý, hỗ trợ doanh nghiệp số 2",
+                    "Tổ Quản lý, hỗ trợ cá nhân, hộ kinh doanh số 1",
+                    "Tổ Quản lý, hỗ trợ cá nhân, hộ kinh doanh số 2"
+                }
+                : new[]
+                {
+                    "Tổ Kiểm tra số 1",
+                    "Tổ Kiểm tra số 2",
+                    "Tổ Kiểm tra số 3",
+                    "Tổ Nghiệp vụ, dự toán, pháp chế",
+                    "Tổ Quản lý các khoản thu khác",
+                    "Tổ Quản lý, hỗ trợ cá nhân, hộ kinh doanh số 1",
+                    "Tổ Quản lý, hỗ trợ cá nhân, hộ kinh doanh số 2",
+                    "Tổ Quản lý, hỗ trợ doanh nghiệp số 1",
+                    "Tổ Quản lý, hỗ trợ doanh nghiệp số 2",
+                    "Tổ Hành chính, tổng hợp"
+                };
+
+            var allDepts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in activePersonnel)
+            {
+                string d = (p.Department ?? "").Trim();
+                if (!string.IsNullOrEmpty(d) && !d.Equals("Ban lãnh đạo", StringComparison.OrdinalIgnoreCase))
+                    allDepts.Add(d);
+            }
+            foreach (var r in pendingRotations)
+            {
+                string fromD = r.DisplayFromDepartment.Trim();
+                string toD = r.DisplayToDepartment.Trim();
+                if (!string.IsNullOrEmpty(fromD) && fromD != "-") allDepts.Add(fromD);
+                if (!string.IsNullOrEmpty(toD) && toD != "-") allDepts.Add(toD);
+            }
+
+            var result = new List<string>();
+            foreach (var pref in preferredOrder)
+            {
+                var match = allDepts.FirstOrDefault(x => x.Equals(pref, StringComparison.OrdinalIgnoreCase));
+                if (match != null)
+                {
+                    result.Add(match);
+                    allDepts.Remove(match);
+                }
+            }
+            result.AddRange(allDepts.OrderBy(x => x));
+            return result;
+        }
+
+        private void CreateIncreaseDecreaseSheet(XLWorkbook workbook, List<Personnel> activePersonnel, List<RotationRowViewModel> pendingRotations)
+        {
+            var ws = workbook.Worksheets.Add("Tăng, giảm");
+            ws.ShowGridLines = true;
+
+            var teams = BuildOrderedTeams(activePersonnel, pendingRotations, summaryOrder: true);
+            var headers = new[] { "STT", "Tên Tổ", "Hiện tại", "Đến", "Đi", "Sau điều động", "Tăng/giảm" };
+
+            for (int c = 1; c <= headers.Length; c++)
+            {
+                var cell = ws.Cell(1, c);
+                cell.Value = headers[c - 1];
+                cell.Style.Font.Bold = true;
+                cell.Style.Font.FontSize = 11;
+                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            }
+            ws.Row(1).Height = 26;
+
+            int startDataRow = 2;
+            for (int i = 0; i < teams.Count; i++)
+            {
+                int row = startDataRow + i;
+                string team = teams[i];
+
+                int currentCount = activePersonnel.Count(p => string.Equals((p.Department ?? "").Trim(), team, StringComparison.OrdinalIgnoreCase));
+                int inCount = pendingRotations.Count(r =>
+                    string.Equals(r.DisplayToDepartment.Trim(), team, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(r.DisplayFromDepartment.Trim(), team, StringComparison.OrdinalIgnoreCase));
+                int outCount = pendingRotations.Count(r =>
+                    string.Equals(r.DisplayFromDepartment.Trim(), team, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(r.DisplayToDepartment.Trim(), team, StringComparison.OrdinalIgnoreCase));
+
+                ws.Cell(row, 1).Value = i + 1;
+                ws.Cell(row, 2).Value = team;
+                ws.Cell(row, 3).Value = currentCount;
+                ws.Cell(row, 4).Value = inCount;
+                ws.Cell(row, 5).Value = outCount;
+                ws.Cell(row, 6).FormulaA1 = $"=C{row}+D{row}-E{row}";
+                ws.Cell(row, 7).FormulaA1 = $"=F{row}-C{row}";
+
+                ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                ws.Cell(row, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+                for (int c = 3; c <= 7; c++)
+                    ws.Cell(row, c).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+                ws.Row(row).Height = 22;
+                ws.Row(row).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            }
+
+            int totalRow = startDataRow + teams.Count;
+            int lastDataRow = totalRow - 1;
+            ws.Cell(totalRow, 2).Value = "TỔNG CỘNG";
+            ws.Cell(totalRow, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+            if (teams.Count > 0)
+            {
+                ws.Cell(totalRow, 3).FormulaA1 = $"=SUM(C{startDataRow}:C{lastDataRow})";
+                ws.Cell(totalRow, 4).FormulaA1 = $"=SUM(D{startDataRow}:D{lastDataRow})";
+                ws.Cell(totalRow, 5).FormulaA1 = $"=SUM(E{startDataRow}:E{lastDataRow})";
+                ws.Cell(totalRow, 6).FormulaA1 = $"=SUM(F{startDataRow}:F{lastDataRow})";
+                ws.Cell(totalRow, 7).FormulaA1 = $"=SUM(G{startDataRow}:G{lastDataRow})";
+            }
+            else
+            {
+                for (int c = 3; c <= 7; c++) ws.Cell(totalRow, c).Value = 0;
+            }
+
+            for (int c = 3; c <= 7; c++)
+                ws.Cell(totalRow, c).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            ws.Range(totalRow, 1, totalRow, 7).Style.Font.Bold = true;
+            ws.Row(totalRow).Height = 24;
+            ws.Row(totalRow).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+
+            var tblRange = ws.Range(1, 1, totalRow, 7);
+            tblRange.Style.Border.SetOutsideBorder(XLBorderStyleValues.Thin);
+            tblRange.Style.Border.SetOutsideBorderColor(XLColor.Black);
+            tblRange.Style.Border.SetInsideBorder(XLBorderStyleValues.Thin);
+            tblRange.Style.Border.SetInsideBorderColor(XLColor.Black);
+
+            ws.Column(1).Width = 7;
+            ws.Column(2).Width = 44;
+            ws.Column(3).Width = 12;
+            ws.Column(4).Width = 10;
+            ws.Column(5).Width = 10;
+            ws.Column(6).Width = 16;
+            ws.Column(7).Width = 12;
+        }
+
+        private void CreateAfterArrangementSheet(XLWorkbook workbook, List<Personnel> activePersonnel, List<RotationRowViewModel> pendingRotations)
+        {
+            var ws = workbook.Worksheets.Add("Sau sắp xếp");
+            ws.ShowGridLines = true;
+
+            var teams = BuildOrderedTeams(activePersonnel, pendingRotations, summaryOrder: false);
+            var highlightFill = XLColor.FromHtml("#FDEADA");
+
+            // Tiêu đề 2 bảng song song (Cột A-C và Cột E-G, cột D để trống làm khoảng cách)
+            ws.Range("A1:C2").Merge().Value = "DANH SÁCH CÔNG CHỨC TRƯỚC KHI ĐIỀU ĐỘNG";
+            ws.Range("E1:G2").Merge().Value = "DANH SÁCH CÔNG CHỨC SAU KHI ĐIỀU ĐỘNG";
+            foreach (var rng in new[] { ws.Range("A1:C2"), ws.Range("E1:G2") })
+            {
+                rng.Style.Font.Bold = true;
+                rng.Style.Font.FontSize = 12;
+                rng.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                rng.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                rng.Style.Alignment.WrapText = true;
+            }
+            ws.Row(1).Height = 20;
+            ws.Row(2).Height = 20;
+
+            var pendingByPersonnelId = pendingRotations
+                .Where(r => r.PersonnelId > 0)
+                .GroupBy(r => r.PersonnelId)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            int GetPosRank(string? pos)
+            {
+                string p = (pos ?? "").ToLowerInvariant();
+                if (p.Contains("trưởng") && !p.Contains("phó") && !p.Contains("quyền")) return 1;
+                if (p.Contains("quyền")) return 2;
+                if (p.Contains("phó")) return 3;
+                return 4;
+            }
+
+            string FormatShortPos(string? pos)
+            {
+                string p = (pos ?? "").Trim();
+                if (string.IsNullOrEmpty(p)) return "Công chức";
+                string lower = p.ToLowerInvariant();
+                if (lower.Contains("phó tổ trưởng")) return "Phó Tổ trưởng";
+                if (lower.Contains("tổ trưởng")) return "Tổ trưởng";
+                if (lower.StartsWith("công chức")) return "Công chức";
+                return p;
+            }
+
+            var culture = new System.Globalization.CultureInfo("vi-VN");
+            var viCmp = StringComparer.Create(culture, true);
+
+            int curRow = 4;
+            for (int tIdx = 0; tIdx < teams.Count; tIdx++)
+            {
+                string team = teams[tIdx];
+
+                var beforeList = activePersonnel
+                    .Where(p => string.Equals((p.Department ?? "").Trim(), team, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(p => GetPosRank(p.Position))
+                    .ThenBy(p => GetVietnameseNameSortKey(p.FullName), viCmp)
+                    .ToList();
+
+                var leavingIds = new HashSet<int>();
+                foreach (var p in beforeList)
+                {
+                    if (pendingByPersonnelId.TryGetValue(p.Id, out var rot) &&
+                        !string.Equals(rot.DisplayToDepartment.Trim(), team, StringComparison.OrdinalIgnoreCase))
+                    {
+                        leavingIds.Add(p.Id);
+                    }
+                }
+
+                var arrivingRows = pendingRotations
+                    .Where(r => string.Equals(r.DisplayToDepartment.Trim(), team, StringComparison.OrdinalIgnoreCase) &&
+                                !string.Equals(r.DisplayFromDepartment.Trim(), team, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                var arrivingIds = new HashSet<int>(arrivingRows.Select(r => r.PersonnelId));
+
+                var afterList = beforeList.Where(p => !leavingIds.Contains(p.Id)).ToList();
+                foreach (var arr in arrivingRows)
+                {
+                    var person = activePersonnel.FirstOrDefault(p => p.Id == arr.PersonnelId) ?? arr.Personnel;
+                    if (person != null && !afterList.Any(x => x.Id == person.Id))
+                        afterList.Add(person);
+                }
+                afterList = afterList
+                    .OrderBy(p => GetPosRank(p.Position))
+                    .ThenBy(p => GetVietnameseNameSortKey(p.FullName), viCmp)
+                    .ToList();
+
+                int titleRow = curRow;
+                ws.Range(titleRow, 1, titleRow, 3).Merge().Value = $"{tIdx + 1}. {team}";
+                ws.Range(titleRow, 5, titleRow, 7).Merge().Value = $"{tIdx + 1}. {team}";
+                foreach (var rTitle in new[] { ws.Range(titleRow, 1, titleRow, 3), ws.Range(titleRow, 5, titleRow, 7) })
+                {
+                    rTitle.Style.Font.Bold = true;
+                    rTitle.Style.Font.FontSize = 11;
+                    rTitle.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    rTitle.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                }
+                ws.Row(titleRow).Height = 22;
+
+                int hdrRow = curRow + 1;
+                string[] subHeaders = { "STT", "Họ và tên", "Chức vụ" };
+                for (int c = 0; c < 3; c++)
+                {
+                    ws.Cell(hdrRow, 1 + c).Value = subHeaders[c];
+                    ws.Cell(hdrRow, 5 + c).Value = subHeaders[c];
+                }
+                foreach (var rHdr in new[] { ws.Range(hdrRow, 1, hdrRow, 3), ws.Range(hdrRow, 5, hdrRow, 7) })
+                {
+                    rHdr.Style.Font.Bold = true;
+                    rHdr.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    rHdr.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                }
+                ws.Row(hdrRow).Height = 21;
+
+                int maxCount = Math.Max(beforeList.Count, afterList.Count);
+                for (int i = 0; i < maxCount; i++)
+                {
+                    int r = hdrRow + 1 + i;
+                    ws.Row(r).Height = 20;
+                    ws.Row(r).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+
+                    if (i < beforeList.Count)
+                    {
+                        var p = beforeList[i];
+                        ws.Cell(r, 1).Value = i + 1;
+                        ws.Cell(r, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                        ws.Cell(r, 2).Value = p.FullName ?? "";
+                        ws.Cell(r, 3).Value = FormatShortPos(p.Position);
+                        if (leavingIds.Contains(p.Id))
+                            ws.Cell(r, 2).Style.Fill.BackgroundColor = highlightFill;
+                    }
+
+                    if (i < afterList.Count)
+                    {
+                        var p = afterList[i];
+                        ws.Cell(r, 5).Value = i + 1;
+                        ws.Cell(r, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                        ws.Cell(r, 6).Value = p.FullName ?? "";
+                        ws.Cell(r, 7).Value = FormatShortPos(p.Position);
+                        if (arrivingIds.Contains(p.Id))
+                            ws.Cell(r, 6).Style.Fill.BackgroundColor = highlightFill;
+                    }
+                }
+
+                int endBlockRow = hdrRow + Math.Max(maxCount, 1);
+                foreach (var blockRng in new[] { ws.Range(titleRow, 1, endBlockRow, 3), ws.Range(titleRow, 5, endBlockRow, 7) })
+                {
+                    blockRng.Style.Border.SetOutsideBorder(XLBorderStyleValues.Thin);
+                    blockRng.Style.Border.SetOutsideBorderColor(XLColor.Black);
+                    blockRng.Style.Border.SetInsideBorder(XLBorderStyleValues.Thin);
+                    blockRng.Style.Border.SetInsideBorderColor(XLColor.Black);
+                }
+
+                curRow = endBlockRow + 1;
+            }
+
+            ws.Column(1).Width = 6;
+            ws.Column(2).Width = 26;
+            ws.Column(3).Width = 18;
+            ws.Column(4).Width = 5;
+            ws.Column(5).Width = 6;
+            ws.Column(6).Width = 26;
+            ws.Column(7).Width = 18;
         }
 
         private void FormatTableRange(IXLWorksheet ws, int startRow, int startCol, int endRow, int endCol)

@@ -380,6 +380,12 @@ namespace TaxPersonnelManagement.Views
 
         private async Task RunDriveSyncAsync(bool isUpload)
         {
+            if (isUpload && !App.CanCurrentUserUploadToDrive())
+            {
+                ShowWarning("Tài khoản nhân viên không có quyền tải dữ liệu lên Google Drive.", "Từ Chối Truy Cập");
+                return;
+            }
+
             if (SyncOperationMutex.IsShutdownOrDraining ||
                 DbSyncCoordinator.IsShutdownSharedSealed ||
                 DbSyncCoordinator.IsFailClosed)

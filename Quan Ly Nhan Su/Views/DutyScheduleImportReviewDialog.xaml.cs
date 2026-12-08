@@ -480,14 +480,27 @@ namespace TaxPersonnelManagement.Views
                     _ => ""
                 };
 
+                bool isRedundantDayType =
+                    (d.Date.DayOfWeek == DayOfWeek.Saturday && d.DayType.Contains("Thứ 7", StringComparison.OrdinalIgnoreCase))
+                    || (d.Date.DayOfWeek == DayOfWeek.Sunday && d.DayType.Contains("Chủ nhật", StringComparison.OrdinalIgnoreCase))
+                    || string.Equals(d.DayType.Trim(), shortDay, StringComparison.OrdinalIgnoreCase);
+                string subHeaderText = isRedundantDayType ? d.DayType : $"{shortDay} • {d.DayType}";
+
                 var hp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
                 hp.Children.Add(new TextBlock { Text = d.Date.ToString("dd/MM"), FontWeight = FontWeights.Bold, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center });
-                hp.Children.Add(new TextBlock { Text = $"{shortDay} • {d.DayType}", FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)), HorizontalAlignment = HorizontalAlignment.Center });
+                hp.Children.Add(new TextBlock { Text = subHeaderText, FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)), HorizontalAlignment = HorizontalAlignment.Center });
+
+                var cellStyle = new Style(typeof(DataGridCell));
+                cellStyle.Setters.Add(new Setter(DataGridCell.PaddingProperty, new Thickness(0)));
+                cellStyle.Setters.Add(new Setter(DataGridCell.BorderThicknessProperty, new Thickness(0)));
+                cellStyle.Setters.Add(new Setter(DataGridCell.VerticalContentAlignmentProperty, VerticalAlignment.Center));
+                cellStyle.Setters.Add(new Setter(DataGridCell.HorizontalContentAlignmentProperty, HorizontalAlignment.Center));
 
                 dgMatrix.Columns.Add(new DataGridTemplateColumn
                 {
                     Header = hp,
                     Width = 92,
+                    CellStyle = cellStyle,
                     CellTemplate = CreateMatrixCellTemplate(d.TempId)
                 });
             }
@@ -535,32 +548,40 @@ namespace TaxPersonnelManagement.Views
         private DataTemplate CreateMatrixCellTemplate(int tempDateId)
         {
             var template = new DataTemplate();
+
             var borderFactory = new FrameworkElementFactory(typeof(Border));
             borderFactory.SetValue(Border.WidthProperty, 34.0);
             borderFactory.SetValue(Border.HeightProperty, 28.0);
             borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            borderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(1.2));
             borderFactory.SetValue(Border.HorizontalAlignmentProperty, HorizontalAlignment.Center);
             borderFactory.SetValue(Border.VerticalAlignmentProperty, VerticalAlignment.Center);
             borderFactory.SetBinding(Border.BackgroundProperty, new Binding($"AssignedMap[{tempDateId}]") { Converter = new MatrixBoolToBgConverter() });
+            borderFactory.SetBinding(Border.BorderBrushProperty, new Binding($"AssignedMap[{tempDateId}]") { Converter = new MatrixBoolToBorderConverter() });
 
             var textFactory = new FrameworkElementFactory(typeof(TextBlock));
             textFactory.SetValue(TextBlock.HorizontalAlignmentProperty, HorizontalAlignment.Center);
             textFactory.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+            textFactory.SetValue(TextBlock.TextAlignmentProperty, TextAlignment.Center);
             textFactory.SetValue(TextBlock.FontWeightProperty, FontWeights.Bold);
             textFactory.SetValue(TextBlock.FontSizeProperty, 13.0);
             textFactory.SetValue(TextBlock.ForegroundProperty, new SolidColorBrush(Color.FromRgb(29, 78, 216)));
             textFactory.SetBinding(TextBlock.TextProperty, new Binding($"AssignedMap[{tempDateId}]") { Converter = new MatrixBoolToXConverter() });
             borderFactory.AppendChild(textFactory);
 
+            var btnControlTemplate = new ControlTemplate(typeof(Button))
+            {
+                VisualTree = borderFactory
+            };
+
             var btnFactory = new FrameworkElementFactory(typeof(Button));
-            btnFactory.SetValue(Button.BackgroundProperty, Brushes.Transparent);
-            btnFactory.SetValue(Button.BorderThicknessProperty, new Thickness(0));
-            btnFactory.SetValue(Button.PaddingProperty, new Thickness(0));
+            btnFactory.SetValue(Button.TemplateProperty, btnControlTemplate);
+            btnFactory.SetValue(Button.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            btnFactory.SetValue(Button.VerticalAlignmentProperty, VerticalAlignment.Center);
             btnFactory.SetValue(Button.CursorProperty, Cursors.Hand);
             btnFactory.SetValue(Button.TagProperty, tempDateId);
             btnFactory.SetValue(Button.ToolTipProperty, "Bấm để bật/tắt dấu X");
             btnFactory.AddHandler(Button.ClickEvent, new RoutedEventHandler(BtnMatrixToggle_Click));
-            btnFactory.AppendChild(borderFactory);
 
             template.VisualTree = btnFactory;
             return template;
@@ -778,6 +799,50 @@ namespace TaxPersonnelManagement.Views
 
         #region Tab B: Thêm / Sửa / Xóa Ngày trực trong Review
 
+        private void TimeTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
+        {
+            e.Handled = e.Text.Any(c => !char.IsDigit(c) && c != ':');
+        }
+
+        private void TimeTextBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (sender is not TextBox tb) return;
+            string raw = tb.Text;
+            if (raw.Length == 2 && !raw.Contains(':') && raw.All(char.IsDigit))
+            {
+                tb.Text = raw + ":";
+                tb.CaretIndex = tb.Text.Length;
+            }
+        }
+
+        private void TimeTextBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (sender is not TextBox tb) return;
+            if (TryNormalizeTimeInput(tb.Text, out string formatted))
+                tb.Text = formatted;
+        }
+
+        private static bool TryNormalizeTimeInput(string? input, out string formatted)
+        {
+            formatted = string.Empty;
+            if (string.IsNullOrWhiteSpace(input)) return true;
+
+            string s = input.Trim();
+            if (!s.Contains(':') && s.All(char.IsDigit))
+            {
+                if (s.Length == 3) s = $"0{s[0]}:{s.Substring(1)}";
+                else if (s.Length == 4) s = $"{s.Substring(0, 2)}:{s.Substring(2)}";
+            }
+
+            if (TimeSpan.TryParseExact(s, new[] { @"hh\:mm", @"h\:mm" }, CultureInfo.InvariantCulture, out var ts) &&
+                ts >= TimeSpan.Zero && ts < TimeSpan.FromHours(24))
+            {
+                formatted = $"{ts.Hours:00}:{ts.Minutes:00}";
+                return true;
+            }
+            return false;
+        }
+
         private void BtnSaveDate_Click(object sender, RoutedEventArgs e)
         {
             if (!dpDutyDate.SelectedDate.HasValue)
@@ -785,6 +850,21 @@ namespace TaxPersonnelManagement.Views
                 new WarningWindow("Vui lòng chọn Ngày trực.", "Thiếu thông tin") { Owner = this }.ShowDialog();
                 return;
             }
+
+            if (!TryNormalizeTimeInput(txtStartTime.Text, out string normalizedStart))
+            {
+                new WarningWindow("Giờ bắt đầu không hợp lệ. Vui lòng nhập theo định dạng HH:mm (ví dụ: 07:30).", "Sai định dạng giờ") { Owner = this }.ShowDialog();
+                txtStartTime.Focus();
+                return;
+            }
+            if (!TryNormalizeTimeInput(txtEndTime.Text, out string normalizedEnd))
+            {
+                new WarningWindow("Giờ kết thúc không hợp lệ. Vui lòng nhập theo định dạng HH:mm (ví dụ: 11:30).", "Sai định dạng giờ") { Owner = this }.ShowDialog();
+                txtEndTime.Focus();
+                return;
+            }
+            txtStartTime.Text = normalizedStart;
+            txtEndTime.Text = normalizedEnd;
 
             DateTime dt = dpDutyDate.SelectedDate.Value.Date;
             string dayType = (cboDayType.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Thứ 7";
@@ -1184,8 +1264,8 @@ namespace TaxPersonnelManagement.Views
         {
             var st = new Style(typeof(TextBlock));
             st.Setters.Add(new Setter(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center));
-            st.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
-            st.Setters.Add(new Setter(TextBlock.MarginProperty, new Thickness(6, 0, 6, 0)));
+            st.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
+            st.Setters.Add(new Setter(TextBlock.MarginProperty, new Thickness(6, 6, 6, 6)));
             st.Setters.Add(new Setter(TextBlock.FontWeightProperty, weight));
             st.Setters.Add(new Setter(TextBlock.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString(hexColor)!));
             return st;
@@ -1205,6 +1285,16 @@ namespace TaxPersonnelManagement.Views
             private static readonly Brush EmptyBg = new SolidColorBrush(Color.FromRgb(248, 250, 252));
             public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
                 => value is bool b && b ? MarkedBg : EmptyBg;
+            public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+                => throw new NotImplementedException();
+        }
+
+        private class MatrixBoolToBorderConverter : IValueConverter
+        {
+            private static readonly Brush MarkedBorder = new SolidColorBrush(Color.FromRgb(59, 130, 246));
+            private static readonly Brush EmptyBorder = new SolidColorBrush(Color.FromRgb(203, 213, 225));
+            public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+                => value is bool b && b ? MarkedBorder : EmptyBorder;
             public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
                 => throw new NotImplementedException();
         }

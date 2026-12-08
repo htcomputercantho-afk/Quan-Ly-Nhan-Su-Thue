@@ -712,6 +712,8 @@ namespace TaxPersonnelManagement
                                 successWin.Owner = this;
                                 successWin.ShowDialog();
 
+                                // Xóa tham chiếu _startupSyncTask trước khi gọi Shutdown để tránh self-await deadlock
+                                App.ClearStartupSyncTaskOnCompletion();
                                 await App.RequestCoordinatedShutdownAsync(
                                     App.ShutdownReason.RestartAfterPull,
                                     exitCode: 0,
@@ -2468,6 +2470,9 @@ namespace TaxPersonnelManagement
         /// </summary>
         private async System.Threading.Tasks.Task<bool> PreflightCloudConflictShouldSkipPushAsync()
         {
+            if (!App.CanCurrentUserUploadToDrive())
+                return true;
+
             if (DbSyncCoordinator.IsFailClosed || !App.IsDataDirty || !App.DriveSync.HasSavedToken())
                 return false;
 
@@ -2532,7 +2537,7 @@ namespace TaxPersonnelManagement
 
         protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            if (_allowCloseForCoordinator || _isLoggingOut)
+            if (_allowCloseForCoordinator || _isLoggingOut || App.IsShutdownCommitted || App.LifecycleState == App.AppLifecycleState.Exited)
             {
                 base.OnClosing(e);
                 return;

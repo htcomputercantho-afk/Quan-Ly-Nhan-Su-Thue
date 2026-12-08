@@ -70,6 +70,44 @@ namespace TaxPersonnelManagement.Services
         }
 
         /// <summary>
+        /// Thực hiện OCR một dòng đơn (dùng cho vùng số công văn / chữ số viết tay).
+        /// </summary>
+        internal string RecognizeSingleLine(
+            SKBitmap sourceBitmap,
+            string? whitelist = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (sourceBitmap == null) throw new ArgumentNullException(nameof(sourceBitmap));
+            cancellationToken.ThrowIfCancellationRequested();
+
+            EnsureEngineInitialized();
+
+            byte[] pngBytes;
+            using (var image = SKImage.FromBitmap(sourceBitmap))
+            using (var data = image.Encode(SKEncodedImageFormat.Png, 100))
+            {
+                pngBytes = data.ToArray();
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!string.IsNullOrEmpty(whitelist))
+                _engine!.SetVariable("tessedit_char_whitelist", whitelist);
+
+            try
+            {
+                using var pix = Pix.LoadFromMemory(pngBytes);
+                using var page = _engine!.Process(pix, PageSegMode.SingleLine);
+                return (page.GetText() ?? string.Empty).Trim();
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(whitelist))
+                    _engine!.SetVariable("tessedit_char_whitelist", string.Empty);
+            }
+        }
+
+        /// <summary>
         /// Thực hiện OCR trên một <see cref="SKBitmap"/> của trang PDF.
         /// </summary>
         public (string Text, List<PdfTextBlock> Blocks) RecognizeBitmap(

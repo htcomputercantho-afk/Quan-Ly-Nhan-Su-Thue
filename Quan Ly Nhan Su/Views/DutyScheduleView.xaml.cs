@@ -27,6 +27,8 @@ namespace TaxPersonnelManagement.Views
             public string Title { get; set; } = string.Empty;
             public string ScheduleType { get; set; } = string.Empty;
             public string TimeRangeText { get; set; } = string.Empty;
+            public string TimeRangeSubText { get; set; } = string.Empty;
+            public Visibility TimeRangeSubVisibility { get; set; } = Visibility.Collapsed;
             public int DateCount { get; set; }
             public int AssignedEntryCount { get; set; }
             public string Status { get; set; } = "Draft";
@@ -38,8 +40,10 @@ namespace TaxPersonnelManagement.Views
 
             public Brush TypeBg { get; set; } = Brushes.LightGray;
             public Brush TypeFg { get; set; } = Brushes.Black;
+            public Brush TypeBorder { get; set; } = Brushes.LightGray;
             public Brush StatusBg { get; set; } = Brushes.LightGray;
             public Brush StatusFg { get; set; } = Brushes.Black;
+            public Brush StatusBorder { get; set; } = Brushes.LightGray;
 
             public Visibility EditVisibility { get; set; } = Visibility.Collapsed;
             public Visibility ConfirmVisibility { get; set; } = Visibility.Collapsed;
@@ -61,6 +65,34 @@ namespace TaxPersonnelManagement.Views
             public string StatusText { get; set; } = string.Empty;
             public Brush StatusBg { get; set; } = Brushes.LightGray;
             public Brush StatusFg { get; set; } = Brushes.Black;
+        }
+
+        public class LookupMonthGroupViewModel : System.ComponentModel.INotifyPropertyChanged
+        {
+            private bool _isExpanded;
+            public int Year { get; set; }
+            public int Month { get; set; }
+            public string MonthTitle => $"Tháng {Month:00}/{Year}";
+            public string SummaryText { get; set; } = string.Empty;
+            public List<LookupRowViewModel> Entries { get; set; } = new();
+
+            public bool IsExpanded
+            {
+                get => _isExpanded;
+                set
+                {
+                    if (_isExpanded != value)
+                    {
+                        _isExpanded = value;
+                        PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsExpanded)));
+                        PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(ToggleActionText)));
+                    }
+                }
+            }
+
+            public string ToggleActionText => IsExpanded ? "Thu gọn ▲" : "Xem chi tiết ▼";
+
+            public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         }
 
         private class FilterOption
@@ -132,23 +164,9 @@ namespace TaxPersonnelManagement.Views
             };
             cbFilterStatus.SelectedIndex = 0;
 
-            // Bộ phận cho tra cứu
-            var deptList = new List<string> { "Tất cả bộ phận" };
-            try
-            {
-                using var db = new AppDbContext();
-                var depts = db.Departments
-                    .Select(d => d.Name)
-                    .AsEnumerable()
-                    .OrderBy(n => DepartmentSorter.GetSortKey(n).Order)
-                    .ThenBy(n => DepartmentSorter.GetSortKey(n).Number)
-                    .ThenBy(n => n)
-                    .ToList();
-                deptList.AddRange(depts);
-            }
-            catch { }
-            cbLookupDepartment.ItemsSource = deptList;
-            cbLookupDepartment.SelectedIndex = 0;
+            // Tháng cho tra cứu (mặc định: Tất cả)
+            cbLookupMonth.ItemsSource = monthItems;
+            cbLookupMonth.SelectedIndex = 0;
         }
 
         private void ViewTab_Checked(object sender, RoutedEventArgs e)
@@ -160,7 +178,7 @@ namespace TaxPersonnelManagement.Views
             dgSchedules.Visibility = isSchedulesTab ? Visibility.Visible : Visibility.Collapsed;
 
             filterLookupPanel.Visibility = isSchedulesTab ? Visibility.Collapsed : Visibility.Visible;
-            dgLookup.Visibility = isSchedulesTab ? Visibility.Collapsed : Visibility.Visible;
+            svLookupMonths.Visibility = isSchedulesTab ? Visibility.Collapsed : Visibility.Visible;
 
             if (isSchedulesTab)
             {
@@ -172,6 +190,14 @@ namespace TaxPersonnelManagement.Views
                 panelEmptySchedules.Visibility = Visibility.Collapsed;
                 LoadLookup();
             }
+        }
+
+        private static string FormatScheduleDisplayTitle(string? title, string? scheduleType)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+                return string.IsNullOrWhiteSpace(scheduleType) ? string.Empty : scheduleType;
+
+            return title.Trim();
         }
 
         private void ScheduleFilter_Changed(object sender, SelectionChangedEventArgs e)
@@ -229,12 +255,25 @@ namespace TaxPersonnelManagement.Views
                         ? $"{(d.StartDate.HasValue ? d.StartDate.Value.ToString("dd/MM/yyyy") : "?")} - {(d.EndDate.HasValue ? d.EndDate.Value.ToString("dd/MM/yyyy") : "?")}"
                         : (d.Month.HasValue ? $"Tháng {d.Month:00}/{d.Year}" : $"Năm {d.Year}");
 
-                    var (typeBg, typeFg) = d.ScheduleType switch
+                    string timeRangeSub = "";
+                    if (d.StartDate.HasValue || d.EndDate.HasValue)
                     {
-                        "Ngày lễ" => (Color.FromRgb(254, 242, 242), Color.FromRgb(185, 28, 28)),
-                        "Tết" => (Color.FromRgb(255, 247, 237), Color.FromRgb(194, 65, 12)),
-                        "Khác" => (Color.FromRgb(241, 245, 249), Color.FromRgb(71, 85, 105)),
-                        _ => (Color.FromRgb(239, 246, 255), Color.FromRgb(29, 78, 216))
+                        if (d.Month.HasValue)
+                            timeRangeSub = $"Tháng {d.Month:00}/{d.Year}";
+                        else if (d.StartDate.HasValue && d.EndDate.HasValue &&
+                                 d.StartDate.Value.Month == d.EndDate.Value.Month &&
+                                 d.StartDate.Value.Year == d.EndDate.Value.Year)
+                            timeRangeSub = $"Tháng {d.StartDate.Value.Month:00}/{d.StartDate.Value.Year}";
+                        else if (d.Year > 0)
+                            timeRangeSub = $"Năm {d.Year}";
+                    }
+
+                    var (typeBg, typeFg, typeBorder) = d.ScheduleType switch
+                    {
+                        "Ngày lễ" => (Color.FromRgb(254, 242, 242), Color.FromRgb(185, 28, 28), Color.FromRgb(254, 202, 202)),
+                        "Tết" => (Color.FromRgb(255, 247, 237), Color.FromRgb(194, 65, 12), Color.FromRgb(254, 215, 170)),
+                        "Khác" => (Color.FromRgb(241, 245, 249), Color.FromRgb(71, 85, 105), Color.FromRgb(226, 232, 240)),
+                        _ => (Color.FromRgb(239, 246, 255), Color.FromRgb(29, 78, 216), Color.FromRgb(191, 219, 254))
                     };
 
                     string docSub = string.IsNullOrWhiteSpace(d.DocumentNumber)
@@ -245,9 +284,11 @@ namespace TaxPersonnelManagement.Views
                     {
                         STT = i + 1,
                         Id = d.Id,
-                        Title = d.Title,
+                        Title = FormatScheduleDisplayTitle(d.Title, d.ScheduleType),
                         ScheduleType = d.ScheduleType,
                         TimeRangeText = timeRange,
+                        TimeRangeSubText = timeRangeSub,
+                        TimeRangeSubVisibility = string.IsNullOrWhiteSpace(timeRangeSub) ? Visibility.Collapsed : Visibility.Visible,
                         DateCount = d.DateCount,
                         AssignedEntryCount = d.AssignedEntryCount,
                         Status = d.Status,
@@ -258,8 +299,10 @@ namespace TaxPersonnelManagement.Views
                         DocumentSubVisibility = string.IsNullOrWhiteSpace(docSub) ? Visibility.Collapsed : Visibility.Visible,
                         TypeBg = new SolidColorBrush(typeBg),
                         TypeFg = new SolidColorBrush(typeFg),
+                        TypeBorder = new SolidColorBrush(typeBorder),
                         StatusBg = new SolidColorBrush(isDraft ? Color.FromRgb(254, 243, 199) : Color.FromRgb(220, 252, 231)),
                         StatusFg = new SolidColorBrush(isDraft ? Color.FromRgb(180, 83, 9) : Color.FromRgb(21, 128, 61)),
+                        StatusBorder = new SolidColorBrush(isDraft ? Color.FromRgb(253, 230, 138) : Color.FromRgb(187, 247, 208)),
                         EditVisibility = (canManage && isDraft) ? Visibility.Visible : Visibility.Collapsed,
                         ConfirmVisibility = (canManage && isDraft) ? Visibility.Visible : Visibility.Collapsed,
                         ReopenVisibility = (canManage && !isDraft) ? Visibility.Visible : Visibility.Collapsed,
@@ -299,13 +342,86 @@ namespace TaxPersonnelManagement.Views
         {
             _isInitialized = false;
             txtSearchLookup.Text = "";
-            cbLookupDepartment.SelectedIndex = 0;
+            cbLookupMonth.SelectedIndex = 0;
             cbLookupType.SelectedIndex = 0;
             dpLookupFrom.SelectedDate = null;
             dpLookupTo.SelectedDate = null;
             chkLookupIncludeDraft.IsChecked = false;
             _isInitialized = true;
             LoadLookup();
+        }
+
+        private static string ResolveDepartmentDisplay(string? rawDepartment, string? rawPosition)
+        {
+            if (!string.IsNullOrWhiteSpace(rawDepartment) && rawDepartment.Trim() != "---")
+                return rawDepartment.Trim();
+
+            string posLower = (rawPosition ?? string.Empty).ToLowerInvariant();
+            if (posLower.Contains("trưởng thuế cơ sở") || posLower.Contains("ban lãnh đạo"))
+                return "Ban Lãnh đạo";
+            if (posLower.Contains("hành chính"))
+                return "Tổ Hành chính, tổng hợp";
+            if (posLower.Contains("khoản thu"))
+                return "Tổ Quản lý các khoản thu khác";
+
+            return "---";
+        }
+
+        private static string FormatShortPosition(string? rawPosition, string? department)
+        {
+            if (string.IsNullOrWhiteSpace(rawPosition))
+                return "---";
+
+            string s = rawPosition.Trim();
+            if (!string.IsNullOrWhiteSpace(department) && department != "---")
+            {
+                int deptIdx = s.IndexOf(department, StringComparison.OrdinalIgnoreCase);
+                if (deptIdx > 0)
+                    s = s.Substring(0, deptIdx).Trim();
+            }
+
+            // Loại bỏ phần tên Tổ / Phòng / Ban đứng sau chức danh (vd: "Công chức Tổ hành chính, tổng hợp" -> "Công chức")
+            var match = System.Text.RegularExpressions.Regex.Match(
+                s,
+                @"^(.*?)(?:\s+(?:Tổ|Phòng|Ban|Đội)\s+.+)$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (match.Success && !string.IsNullOrWhiteSpace(match.Groups[1].Value))
+                s = match.Groups[1].Value.Trim();
+
+            s = s.TrimEnd(' ', '-', ',', ';');
+            return string.IsNullOrWhiteSpace(s) ? rawPosition.Trim() : s;
+        }
+
+        private static int GetDutyDepartmentSortOrder(string? department, string? position)
+        {
+            string d = (department ?? string.Empty).ToLowerInvariant();
+            string p = (position ?? string.Empty).ToLowerInvariant();
+
+            if (d.Contains("ban lãnh đạo") || d.Contains("lãnh đạo") ||
+                p.Contains("quyền trưởng") || p.Contains("trưởng thuế") || p.Contains("phó trưởng thuế"))
+                return 0;
+
+            if (d.Contains("hành chính"))
+                return 1;
+
+            if (d.Contains("khoản thu"))
+                return 2;
+
+            return 3;
+        }
+
+        private static int GetDutyPositionRank(string? position)
+        {
+            string p = (position ?? string.Empty).ToLowerInvariant();
+            if (p.Contains("quyền trưởng") || (p.Contains("trưởng") && !p.Contains("phó") && !p.Contains("tổ trưởng")))
+                return 0;
+            if (p.Contains("phó trưởng"))
+                return 1;
+            if (p.Contains("tổ trưởng") && !p.Contains("phó"))
+                return 2;
+            if (p.Contains("phó tổ trưởng"))
+                return 3;
+            return 4;
         }
 
         private void LoadLookup()
@@ -316,7 +432,7 @@ namespace TaxPersonnelManagement.Views
             try
             {
                 string? keyword = string.IsNullOrWhiteSpace(txtSearchLookup.Text) ? null : txtSearchLookup.Text.Trim();
-                string? dept = cbLookupDepartment.SelectedItem as string;
+                int? monthFilter = cbLookupMonth.SelectedItem is FilterOption mOpt && int.TryParse(mOpt.Value, out int m) && m > 0 ? m : null;
                 string? type = cbLookupType.SelectedItem is FilterOption tOpt ? tOpt.Value : null;
                 DateTime? fromDate = dpLookupFrom.SelectedDate?.Date;
                 DateTime? toDate = dpLookupTo.SelectedDate?.Date;
@@ -325,22 +441,28 @@ namespace TaxPersonnelManagement.Views
                 var list = DutyScheduleService.SearchAssignments(
                     personnelId: null,
                     keyword: keyword,
-                    department: dept,
+                    department: null,
                     scheduleType: type,
                     fromDate: fromDate,
                     toDate: toDate,
                     confirmedOnly: confirmedOnly);
 
+                if (monthFilter.HasValue)
+                {
+                    list = list.Where(r => r.Date.Month == monthFilter.Value).ToList();
+                }
+
                 var lookupRows = list.Select(r =>
                 {
                     bool isDraft = string.Equals(r.ScheduleStatus, "Draft", StringComparison.OrdinalIgnoreCase);
+                    string deptDisplay = ResolveDepartmentDisplay(r.Department, r.Position);
                     return new LookupRowViewModel
                     {
                         Date = r.Date,
                         ScheduleTitle = r.ScheduleTitle,
                         FullName = r.FullName,
-                        PositionDisplay = string.IsNullOrWhiteSpace(r.Position) ? "---" : r.Position!,
-                        DepartmentDisplay = string.IsNullOrWhiteSpace(r.Department) ? "---" : r.Department!,
+                        PositionDisplay = FormatShortPosition(r.Position, deptDisplay),
+                        DepartmentDisplay = deptDisplay,
                         DutyContentDisplay = string.IsNullOrWhiteSpace(r.DutyContent) ? "---" : r.DutyContent!,
                         StatusText = isDraft ? "Nháp" : "Đã xác nhận",
                         StatusBg = new SolidColorBrush(isDraft ? Color.FromRgb(254, 243, 199) : Color.FromRgb(220, 252, 231)),
@@ -348,8 +470,34 @@ namespace TaxPersonnelManagement.Views
                     };
                 }).ToList();
 
-                dgLookup.ItemsSource = lookupRows;
-                panelEmptyLookup.Visibility = (rbTabLookup.IsChecked == true && lookupRows.Count == 0)
+                var monthGroups = lookupRows
+                    .GroupBy(r => new { r.Date.Year, r.Date.Month })
+                    .OrderByDescending(g => g.Key.Year)
+                    .ThenByDescending(g => g.Key.Month)
+                    .Select(g =>
+                    {
+                        var entries = g
+                            .OrderBy(e => e.Date.Date)
+                            .ThenBy(e => GetDutyDepartmentSortOrder(e.DepartmentDisplay, e.PositionDisplay))
+                            .ThenBy(e => DepartmentSorter.GetSortKey(e.DepartmentDisplay).Order)
+                            .ThenBy(e => DepartmentSorter.GetSortKey(e.DepartmentDisplay).Number)
+                            .ThenBy(e => GetDutyPositionRank(e.PositionDisplay))
+                            .ThenBy(e => e.FullName)
+                            .ToList();
+                        int dayCount = entries.Select(e => e.Date.Date).Distinct().Count();
+                        return new LookupMonthGroupViewModel
+                        {
+                            Year = g.Key.Year,
+                            Month = g.Key.Month,
+                            SummaryText = $"{entries.Count} lượt phân công trực  •  {dayCount} ngày trực",
+                            Entries = entries,
+                            IsExpanded = false
+                        };
+                    })
+                    .ToList();
+
+                icLookupMonths.ItemsSource = monthGroups;
+                panelEmptyLookup.Visibility = (rbTabLookup.IsChecked == true && monthGroups.Count == 0)
                     ? Visibility.Visible
                     : Visibility.Collapsed;
                 panelEmptySchedules.Visibility = Visibility.Collapsed;
@@ -435,6 +583,26 @@ namespace TaxPersonnelManagement.Views
 
                 txtImportStatus.Text = "Bước 2/2: Đang phân tích cấu trúc bảng, cột ngày trực và dấu X...";
                 var parsed = await Task.Run(() => DutyScheduleDocumentParserService.Parse(extraction), _importCts.Token);
+
+                if (string.IsNullOrWhiteSpace(parsed.ScheduleInfo.DocumentNumber) ||
+                    parsed.ScheduleInfo.DocumentNumber.StartsWith("/"))
+                {
+                    string? ocrDocNum = await Task.Run(
+                        () => PdfDocumentReaderService.TryExtractHeaderDocumentNumberWithOcr(
+                            pdfBytes,
+                            parsed.ScheduleInfo.DocumentNumber,
+                            extraction.Pages.FirstOrDefault(),
+                            _importCts.Token),
+                        _importCts.Token);
+
+                    if (!string.IsNullOrWhiteSpace(ocrDocNum) && !ocrDocNum.StartsWith("/"))
+                    {
+                        parsed.ScheduleInfo.DocumentNumber = ocrDocNum;
+                        parsed.ScheduleInfo.DocumentNumberConfidence = 0.85;
+                        parsed.Warnings.RemoveAll(w =>
+                            w.Contains("Số thông báo", StringComparison.OrdinalIgnoreCase));
+                    }
+                }
                 panelImportLoading.Visibility = Visibility.Collapsed;
 
                 if (extraction.Status == PdfExtractionStatus.PartialSuccess)

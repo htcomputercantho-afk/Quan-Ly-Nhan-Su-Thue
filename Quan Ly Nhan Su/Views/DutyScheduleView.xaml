@@ -26,6 +26,10 @@
                 <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesignTheme.ComboBox.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
+                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            </Style>
+
             <Style x:Key="ActionBtnView" TargetType="Button">
                 <Setter Property="Width" Value="32"/>
                 <Setter Property="Height" Value="32"/>
@@ -197,7 +201,7 @@
                         </StackPanel>
                     </Border>
 
-                    <ComboBox x:Name="cbLookupDepartment" Width="220" Margin="0 4 12 4" Style="{StaticResource FilterPillComboBox}" SelectionChanged="LookupFilter_Changed"/>
+                    <ComboBox x:Name="cbLookupMonth" Width="170" Margin="0 4 12 4" Style="{StaticResource FilterPillComboBox}" SelectionChanged="LookupFilter_Changed"/>
                     <ComboBox x:Name="cbLookupType" Width="145" Margin="0 4 12 4" Style="{StaticResource FilterPillComboBox}" SelectionChanged="LookupFilter_Changed"/>
 
                     <DatePicker x:Name="dpLookupFrom" Width="140" Margin="0 4 10 4"
@@ -234,127 +238,154 @@
                           CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column"
                           GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
                           HorizontalScrollBarVisibility="Auto"
-                          RowHeight="50" Background="White" BorderThickness="0"
+                          AlternationCount="2" AlternatingRowBackground="#FAFCFF"
+                          MinRowHeight="62" Background="White" BorderThickness="0"
                           MouseDoubleClick="DgSchedules_MouseDoubleClick">
+                    <DataGrid.Resources>
+                        <Style TargetType="DataGridColumnHeader">
+                            <Setter Property="Background" Value="#F8FAFC"/>
+                            <Setter Property="Foreground" Value="#475569"/>
+                            <Setter Property="FontSize" Value="11.5"/>
+                            <Setter Property="FontWeight" Value="Bold"/>
+                            <Setter Property="Height" Value="42"/>
+                            <Setter Property="Padding" Value="10,0"/>
+                            <Setter Property="BorderBrush" Value="#E2E8F0"/>
+                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                            <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        </Style>
+                        <Style TargetType="DataGridRow">
+                            <Setter Property="Background" Value="White"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="Padding" Value="0,4"/>
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="#F1F5F9"/>
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter Property="Background" Value="#EFF6FF"/>
+                                    <Setter Property="Foreground" Value="#0F172A"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                        <Style TargetType="DataGridCell">
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                            <Setter Property="VerticalContentAlignment" Value="Center"/>
+                            <Style.Triggers>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Foreground" Value="#0F172A"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.Resources>
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="STT" Binding="{Binding STT}" Width="55" MinWidth="50">
+                        <DataGridTextColumn Header="STT" Binding="{Binding STT}" Width="60" MinWidth="55">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="HorizontalAlignment" Value="Center"/>
                                     <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="FontSize" Value="13"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
                                     <Setter Property="Foreground" Value="#64748B"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTemplateColumn Width="2*" MinWidth="230">
+                        <DataGridTemplateColumn Width="2.4*" MinWidth="260">
                             <DataGridTemplateColumn.Header>
                                 <TextBlock Text="TÊN LỊCH TRỰC" ToolTip="Tên đợt lịch trực và số thông báo"/>
                             </DataGridTemplateColumn.Header>
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel VerticalAlignment="Center" Margin="6 0">
-                                        <TextBlock Text="{Binding Title}" FontWeight="Bold" Foreground="#0F172A" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
-                                        <TextBlock Text="{Binding DocumentSubText}" FontSize="11.5" Foreground="#64748B" Visibility="{Binding DocumentSubVisibility}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DocumentSubText}"/>
+                                    <StackPanel VerticalAlignment="Center" Margin="10 8">
+                                        <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" Foreground="#0F172A"
+                                                   TextWrapping="Wrap" LineHeight="19" ToolTip="{Binding Title}"/>
+                                        <TextBlock Text="{Binding DocumentSubText}" FontSize="11.5" Foreground="#64748B"
+                                                   Margin="0 3 0 0" Visibility="{Binding DocumentSubVisibility}"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding DocumentSubText}"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTemplateColumn Width="110" MinWidth="100">
+                        <DataGridTemplateColumn Width="115" MinWidth="105">
                             <DataGridTemplateColumn.Header>
                                 <TextBlock Text="LOẠI LỊCH" ToolTip="Loại đợt trực (Thứ 7, Ngày lễ, Tết, Khác)" HorizontalAlignment="Center"/>
                             </DataGridTemplateColumn.Header>
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="{Binding TypeBg}" CornerRadius="6" Padding="8 3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Border Background="{Binding TypeBg}" BorderBrush="{Binding TypeBorder}" BorderThickness="1"
+                                            CornerRadius="12" Padding="12 4" HorizontalAlignment="Center" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding ScheduleType}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding TypeFg}"/>
                                     </Border>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTextColumn Binding="{Binding TimeRangeText}" Width="175" MinWidth="155">
-                            <DataGridTextColumn.Header>
-                                <TextBlock Text="THỜI GIAN ÁP DỤNG" ToolTip="Tháng/Năm hoặc khoảng ngày áp dụng của đợt lịch" HorizontalAlignment="Center"/>
-                            </DataGridTextColumn.Header>
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="HorizontalAlignment" Value="Center"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                    <Setter Property="ToolTip" Value="{Binding TimeRangeText}"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-
-                        <DataGridTextColumn Binding="{Binding DateCount}" Width="125" MinWidth="115">
-                            <DataGridTextColumn.Header>
-                                <TextBlock Text="SỐ NGÀY TRỰC" ToolTip="Tổng số ngày trực được khai báo trong đợt" HorizontalAlignment="Center"/>
-                            </DataGridTextColumn.Header>
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="HorizontalAlignment" Value="Center"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                    <Setter Property="FontWeight" Value="Bold"/>
-                                    <Setter Property="Foreground" Value="#1D4ED8"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-
-                        <DataGridTextColumn Binding="{Binding AssignedEntryCount}" Width="165" MinWidth="150">
-                            <DataGridTextColumn.Header>
-                                <TextBlock Text="SỐ LƯỢT PHÂN CÔNG" ToolTip="Tổng số lượt cán bộ được phân công trực trong đợt" HorizontalAlignment="Center"/>
-                            </DataGridTextColumn.Header>
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="HorizontalAlignment" Value="Center"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                    <Setter Property="FontWeight" Value="Bold"/>
-                                    <Setter Property="Foreground" Value="#0F766E"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-
-                        <DataGridTemplateColumn Width="135" MinWidth="125">
+                        <DataGridTemplateColumn Width="205" MinWidth="195">
                             <DataGridTemplateColumn.Header>
-                                <TextBlock Text="TRẠNG THÁI" ToolTip="Trạng thái xử lý: Nháp (Draft) hoặc Đã xác nhận (Confirmed)" HorizontalAlignment="Center"/>
+                                <TextBlock Text="THỜI GIAN ÁP DỤNG" ToolTip="Tháng/Năm hoặc khoảng ngày áp dụng của đợt lịch" HorizontalAlignment="Center"/>
                             </DataGridTemplateColumn.Header>
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="{Binding StatusBg}" CornerRadius="10" Padding="10 3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="Bold" Foreground="{Binding StatusFg}"/>
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8 6">
+                                        <TextBlock Text="{Binding TimeRangeText}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A"
+                                                   HorizontalAlignment="Center" ToolTip="{Binding TimeRangeText}"/>
+                                        <TextBlock Text="{Binding TimeRangeSubText}" FontSize="11.5" Foreground="#64748B"
+                                                   Margin="0 2 0 0" HorizontalAlignment="Center" Visibility="{Binding TimeRangeSubVisibility}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTemplateColumn Width="135" MinWidth="120">
+                            <DataGridTemplateColumn.Header>
+                                <TextBlock Text="SỐ NGÀY TRỰC" ToolTip="Tổng số ngày trực được khai báo trong đợt" HorizontalAlignment="Center"/>
+                            </DataGridTemplateColumn.Header>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Background="#EFF6FF" BorderBrush="#DBEAFE" BorderThickness="1" CornerRadius="10"
+                                            Padding="10 4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DateCount, StringFormat='{}{0} ngày'}" FontSize="12" FontWeight="Bold" Foreground="#1D4ED8"/>
                                     </Border>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTextColumn Binding="{Binding CreatedByDisplay}" Width="115" MinWidth="100">
-                            <DataGridTextColumn.Header>
-                                <TextBlock Text="NGƯỜI TẠO" ToolTip="Tài khoản tạo đợt lịch trực" HorizontalAlignment="Center"/>
-                            </DataGridTextColumn.Header>
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="HorizontalAlignment" Value="Center"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                    <Setter Property="Foreground" Value="#475569"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
+                        <DataGridTemplateColumn Width="165" MinWidth="150">
+                            <DataGridTemplateColumn.Header>
+                                <TextBlock Text="SỐ LƯỢT PHÂN CÔNG" ToolTip="Tổng số lượt cán bộ được phân công trực trong đợt" HorizontalAlignment="Center"/>
+                            </DataGridTemplateColumn.Header>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Background="#F0FDFA" BorderBrush="#CCFBF1" BorderThickness="1" CornerRadius="10"
+                                            Padding="10 4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding AssignedEntryCount, StringFormat='{}{0} lượt'}" FontSize="12" FontWeight="Bold" Foreground="#0F766E"/>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                        <DataGridTextColumn Binding="{Binding CreatedAtText}" Width="115" MinWidth="105">
-                            <DataGridTextColumn.Header>
-                                <TextBlock Text="NGÀY TẠO" ToolTip="Ngày khởi tạo đợt lịch trực" HorizontalAlignment="Center"/>
-                            </DataGridTextColumn.Header>
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="HorizontalAlignment" Value="Center"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                    <Setter Property="Foreground" Value="#475569"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
+                        <DataGridTemplateColumn Width="145" MinWidth="135">
+                            <DataGridTemplateColumn.Header>
+                                <TextBlock Text="TRẠNG THÁI" ToolTip="Trạng thái xử lý: Nháp (Draft) hoặc Đã xác nhận (Confirmed)" HorizontalAlignment="Center"/>
+                            </DataGridTemplateColumn.Header>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Background="{Binding StatusBg}" BorderBrush="{Binding StatusBorder}" BorderThickness="1"
+                                            CornerRadius="12" Padding="10 4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="6" Height="6" Fill="{Binding StatusFg}" Margin="0 0 6 0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{Binding StatusFg}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                        <DataGridTemplateColumn Width="185" MinWidth="175">
+                        <DataGridTemplateColumn Width="170" MinWidth="155">
                             <DataGridTemplateColumn.Header>
                                 <TextBlock Text="THAO TÁC" ToolTip="Xem chi tiết, sửa, xác nhận, mở lại nháp hoặc xóa" HorizontalAlignment="Center"/>
                             </DataGridTemplateColumn.Header>
@@ -388,79 +419,101 @@
                     </DataGrid.Columns>
                 </DataGrid>
 
-                <!-- TAB 2: TRA CỨU LỊCH TRỰC -->
-                <DataGrid x:Name="dgLookup" AutoGenerateColumns="False" IsReadOnly="True"
-                          CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column"
-                          GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
-                          RowHeight="44" Background="White" BorderThickness="0" Visibility="Collapsed">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="NGÀY TRỰC" Binding="{Binding DateText}" Width="115">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="FontWeight" Value="Bold"/>
-                                    <Setter Property="Foreground" Value="#0F172A"/>
-                                    <Setter Property="HorizontalAlignment" Value="Center"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
+                <!-- TAB 2: TRA CỨU LỊCH TRỰC (CHIA THEO THÁNG, XỔ CHI TIẾT KHI CHỌN) -->
+                <ScrollViewer x:Name="svLookupMonths" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed" Background="#F8FAFC" Padding="12">
+                    <ItemsControl x:Name="icLookupMonths">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Margin="0 0 0 10" Padding="14 10">
+                                    <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Background="Transparent" BorderThickness="0">
+                                        <Expander.Header>
+                                            <DockPanel LastChildFill="False" Margin="4 2">
+                                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Border Width="34" Height="34" CornerRadius="8" Background="#EFF6FF" Margin="0 0 10 0">
+                                                        <materialDesign:PackIcon Kind="CalendarMonthOutline" Width="19" Height="19" Foreground="#1D4ED8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding MonthTitle}" FontSize="14.5" FontWeight="Bold" Foreground="#0F172A"/>
+                                                        <TextBlock Text="{Binding SummaryText}" FontSize="12" Foreground="#64748B" Margin="0 2 0 0"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <Border DockPanel.Dock="Right" Background="#F1F5F9" CornerRadius="12" Padding="12 5" VerticalAlignment="Center" Margin="12 0 0 0">
+                                                    <TextBlock Text="{Binding ToggleActionText}" FontSize="12" FontWeight="SemiBold" Foreground="#1D4ED8"/>
+                                                </Border>
+                                            </DockPanel>
+                                        </Expander.Header>
 
-                        <DataGridTextColumn Header="TÊN LỊCH" Binding="{Binding ScheduleTitle}" Width="1.6*" MinWidth="180">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
+                                        <DataGrid ItemsSource="{Binding Entries}" AutoGenerateColumns="False" IsReadOnly="True"
+                                                  CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column"
+                                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
+                                                  MinRowHeight="42" Background="White" BorderThickness="0 1 0 0" BorderBrush="#E2E8F0"
+                                                  Margin="0 10 0 2">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="NGÀY TRỰC" Binding="{Binding DateText}" Width="115">
+                                                    <DataGridTextColumn.ElementStyle>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="FontWeight" Value="Bold"/>
+                                                            <Setter Property="Foreground" Value="#0F172A"/>
+                                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                                        </Style>
+                                                    </DataGridTextColumn.ElementStyle>
+                                                </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="HỌ TÊN" Binding="{Binding FullName}" Width="1.2*" MinWidth="150">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                    <Setter Property="Foreground" Value="#1E293B"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
+                                                <DataGridTextColumn Header="HỌ VÀ TÊN" Binding="{Binding FullName}" Width="1.3*" MinWidth="150">
+                                                    <DataGridTextColumn.ElementStyle>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                            <Setter Property="Foreground" Value="#1E293B"/>
+                                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                                        </Style>
+                                                    </DataGridTextColumn.ElementStyle>
+                                                </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="CHỨC VỤ" Binding="{Binding PositionDisplay}" Width="1*" MinWidth="115">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
+                                                <DataGridTextColumn Header="CHỨC VỤ" Binding="{Binding PositionDisplay}" Width="1*" MinWidth="115">
+                                                    <DataGridTextColumn.ElementStyle>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                                        </Style>
+                                                    </DataGridTextColumn.ElementStyle>
+                                                </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="BỘ PHẬN" Binding="{Binding DepartmentDisplay}" Width="1.2*" MinWidth="140">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
+                                                <DataGridTextColumn Header="BỘ PHẬN" Binding="{Binding DepartmentDisplay}" Width="1.2*" MinWidth="140">
+                                                    <DataGridTextColumn.ElementStyle>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                        </Style>
+                                                    </DataGridTextColumn.ElementStyle>
+                                                </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="NỘI DUNG CÔNG VIỆC" Binding="{Binding DutyContentDisplay}" Width="1.4*" MinWidth="160">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
+                                                <DataGridTextColumn Header="NỘI DUNG CÔNG VIỆC" Binding="{Binding DutyContentDisplay}" Width="1.5*" MinWidth="160">
+                                                    <DataGridTextColumn.ElementStyle>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                            <Setter Property="ToolTip" Value="{Binding DutyContentDisplay}"/>
+                                                        </Style>
+                                                    </DataGridTextColumn.ElementStyle>
+                                                </DataGridTextColumn>
 
-                        <DataGridTemplateColumn Header="TRẠNG THÁI LỊCH" Width="130">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Border Background="{Binding StatusBg}" CornerRadius="10" Padding="10 3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="Bold" Foreground="{Binding StatusFg}"/>
-                                    </Border>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                    </DataGrid.Columns>
-                </DataGrid>
+                                                <DataGridTemplateColumn Header="TRẠNG THÁI" Width="130">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="{Binding StatusBg}" CornerRadius="10" Padding="10 3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="Bold" Foreground="{Binding StatusFg}"/>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </Expander>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
 
                 <!-- Empty State Tab 1: Danh sách đợt lịch -->
                 <StackPanel x:Name="panelEmptySchedules" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Margin="20">

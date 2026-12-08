@@ -2728,6 +2728,15 @@ namespace TaxPersonnelManagement
             }
         }
 
+        internal static bool CanCurrentUserUploadToDrive()
+        {
+            if (CurrentUser == null)
+                return true;
+            if (CurrentUser.Role == Models.UserRole.Admin)
+                return true;
+            return Services.PermissionService.HasPermission(Models.PermissionRegistry.BackupRestore_Manage);
+        }
+
         public enum AppLifecycleState
         {
             Running,
@@ -2824,6 +2833,15 @@ namespace TaxPersonnelManagement
                 _startupSyncCts = cts;
                 _startupSyncTask = taskFactory(cts.Token);
                 return true;
+            }
+        }
+
+        internal static void ClearStartupSyncTaskOnCompletion()
+        {
+            lock (_lifecycleLock)
+            {
+                _startupSyncTask = null;
+                _startupSyncCts = null;
             }
         }
 
@@ -3009,7 +3027,7 @@ namespace TaxPersonnelManagement
                         {
                             skippedRestart = true;
                         }
-                        else if (reason == ShutdownReason.NormalCloseWithoutPush)
+                        else if (reason == ShutdownReason.NormalCloseWithoutPush || !CanCurrentUserUploadToDrive())
                         {
                             skippedUserDeclined = true;
                         }
@@ -3306,6 +3324,7 @@ namespace TaxPersonnelManagement
 
                             bool isConnected = hooks?.IsDriveConnected?.Invoke() ?? DriveSync.IsConnected;
                             if (!skipFinalPush &&
+                                CanCurrentUserUploadToDrive() &&
                                 isDirty &&
                                 isConnected &&
                                 !DbSyncCoordinator.IsFailClosed &&

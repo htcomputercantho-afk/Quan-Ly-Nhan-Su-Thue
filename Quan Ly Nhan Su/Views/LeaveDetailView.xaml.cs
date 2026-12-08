@@ -1572,31 +1572,35 @@ namespace TaxPersonnelManagement.Views
 
 
         private int CalculateTotalAnnualLeave(Personnel p, int selectedYear)
-
         {
-
-            int baseDays = 12;
-
             DateTime? targetStart = p.LeaveCalculationDate ?? p.TaxAuthorityStartDate ?? p.StartDate;
+            return CalculateAnnualLeaveDays(targetStart, selectedYear);
+        }
 
+        /// <summary>
+        /// Tính tổng số ngày phép năm theo BLLĐ 2019 (Điều 113, 114) và quy tắc đối chiếu BHXH:
+        /// - Chưa vào làm trong năm tính phép: 0 ngày.
+        /// - Mới vào làm trong năm (chưa đủ 12 tháng): tính theo số tháng làm việc đến 31/12 (12 - tháng bắt đầu + 1).
+        /// - Làm việc từ năm trước trở về trước: 12 ngày + cứ đủ 60 tháng (05 năm) tính đến 31/12 cộng thêm 01 ngày.
+        /// </summary>
+        internal static int CalculateAnnualLeaveDays(DateTime? targetStart, int selectedYear)
+        {
+            if (!targetStart.HasValue)
+                return 12;
 
+            DateTime start = targetStart.Value;
 
-            if (targetStart.HasValue)
+            if (start.Year > selectedYear)
+                return 0;
 
+            if (start.Year == selectedYear)
             {
-
-                DateTime start = targetStart.Value;
-
-                int years = selectedYear - start.Year + 1;
-
-                if (years < 0) years = 0;
-
-                baseDays += (years / 5);
-
+                int monthsWorked = 12 - start.Month + 1;
+                return Math.Clamp(monthsWorked, 0, 12);
             }
 
-            return baseDays;
-
+            int totalMonths = (selectedYear - start.Year) * 12 + (12 - start.Month + 1);
+            return 12 + (totalMonths / 60);
         }
 
 

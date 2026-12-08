@@ -3709,53 +3709,14 @@ namespace TaxPersonnelManagement.Views
 
 
         private void CalculateAnnualLeave(DateTime now)
-
         {
-
-            // Rule: Total Annual Leave = (Years Worked / 5) + 12
-
-            int totalLeave = 12;
-
-
-
-            DateTime? targetStartDate = dpLeaveCalculationDate.SelectedDate ?? dpStartDate.SelectedDate;
-
-
-
-            if (targetStartDate.HasValue)
-
-            {
-
-                DateTime start = targetStartDate.Value;
-
-
-
-                // New formula: Số năm tính ngày phép = Năm hiện tại - Năm tính phép + 1
-
-                int years = now.Year - start.Year + 1;
-
-
-
-                if (years < 0) years = 0;
-
-
-
-                int bonusDays = years / 5;
-
-                totalLeave = 12 + bonusDays;
-
-            }
-
-
+            DateTime? targetStartDate = dpLeaveCalculationDate.SelectedDate ?? _personnel?.TaxAuthorityStartDate ?? dpStartDate.SelectedDate;
+            int totalLeave = LeaveDetailView.CalculateAnnualLeaveDays(targetStartDate, now.Year);
 
             // Cập nhật đối tượng dữ liệu và giao diện
-
             if (_personnel != null) _personnel.TotalAnnualLeaveDays = totalLeave;
-
             txtTotalAnnualLeave.Text = totalLeave.ToString();
-
             UpdateLeaveStatistics(); // Recalculate and display statistics for the current selected year
-
         }
 
 

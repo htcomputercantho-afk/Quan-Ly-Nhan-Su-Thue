@@ -317,6 +317,12 @@ namespace TaxPersonnelManagement.Views
                     _ => ""
                 };
 
+                bool isRedundantDayType =
+                    (d.Date.DayOfWeek == DayOfWeek.Saturday && d.DayType.Contains("Thứ 7", StringComparison.OrdinalIgnoreCase))
+                    || (d.Date.DayOfWeek == DayOfWeek.Sunday && d.DayType.Contains("Chủ nhật", StringComparison.OrdinalIgnoreCase))
+                    || string.Equals(d.DayType.Trim(), shortDay, StringComparison.OrdinalIgnoreCase);
+                string subHeaderText = isRedundantDayType ? d.DayType : $"{shortDay} • {d.DayType}";
+
                 var headerPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
                 headerPanel.Children.Add(new TextBlock
                 {
@@ -327,7 +333,7 @@ namespace TaxPersonnelManagement.Views
                 });
                 headerPanel.Children.Add(new TextBlock
                 {
-                    Text = $"{shortDay} • {d.DayType}",
+                    Text = subHeaderText,
                     FontSize = 10,
                     Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
                     HorizontalAlignment = HorizontalAlignment.Center
@@ -480,8 +486,8 @@ namespace TaxPersonnelManagement.Views
         {
             var st = new Style(typeof(TextBlock));
             st.Setters.Add(new Setter(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center));
-            st.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
-            st.Setters.Add(new Setter(TextBlock.MarginProperty, new Thickness(6, 0, 6, 0)));
+            st.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
+            st.Setters.Add(new Setter(TextBlock.MarginProperty, new Thickness(6, 6, 6, 6)));
             st.Setters.Add(new Setter(TextBlock.FontWeightProperty, weight));
             st.Setters.Add(new Setter(TextBlock.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString(hexColor)!));
             return st;

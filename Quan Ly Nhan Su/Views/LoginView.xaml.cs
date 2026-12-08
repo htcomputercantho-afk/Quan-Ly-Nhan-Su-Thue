@@ -205,7 +205,7 @@ namespace TaxPersonnelManagement.Views
 
         protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            if (_isHandoffToMainWindow)
+            if (_isHandoffToMainWindow || App.IsShutdownCommitted || App.LifecycleState == App.AppLifecycleState.Exited)
             {
                 base.OnClosing(e);
                 return;

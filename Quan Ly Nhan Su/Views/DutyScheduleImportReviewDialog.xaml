@@ -20,6 +20,10 @@
                 <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesignTheme.ComboBox.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
+                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            </Style>
+
             <Style x:Key="ActionBtnView" TargetType="Button">
                 <Setter Property="Width" Value="30"/>
                 <Setter Property="Height" Value="30"/>
@@ -210,20 +214,23 @@
                 <!-- TAB A: THÔNG TIN ĐỢT LỊCH -->
                 <Border x:Name="panelInfo" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Visibility="Collapsed">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="26 22" MaxWidth="860" HorizontalAlignment="Left">
-                            <TextBlock Text="Tên đợt lịch trực *" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
-                            <TextBox x:Name="txtTitle" Style="{StaticResource ModernTextBox}" Height="40" Padding="12 0" Margin="0 0 0 14" TextChanged="InfoField_Changed"/>
+                        <StackPanel Margin="28 24" MaxWidth="1120" HorizontalAlignment="Stretch">
+                            <!-- Nhóm 1: Thông tin đợt lịch -->
+                            <TextBlock Text="THÔNG TIN ĐỢT LỊCH TRỰC" FontSize="11.5" FontWeight="Bold" Foreground="#1D4ED8" Margin="0 0 0 12"/>
 
-                            <Grid Margin="0 0 0 14">
+                            <Grid Margin="0 0 0 16">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.4*"/>
-                                    <ColumnDefinition Width="14"/>
-                                    <ColumnDefinition Width="1*"/>
-                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="2*"/>
+                                    <ColumnDefinition Width="16"/>
                                     <ColumnDefinition Width="1*"/>
                                 </Grid.ColumnDefinitions>
 
                                 <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Tên đợt lịch trực *" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
+                                    <TextBox x:Name="txtTitle" Style="{StaticResource ModernTextBox}" Height="40" Padding="12 0" TextChanged="InfoField_Changed"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
                                     <TextBlock Text="Loại lịch trực *" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
                                     <ComboBox x:Name="cboScheduleType" Style="{StaticResource ModernComboBox}" Height="40">
                                         <ComboBoxItem Content="Thứ 7"/>
@@ -232,49 +239,58 @@
                                         <ComboBoxItem Content="Khác"/>
                                     </ComboBox>
                                 </StackPanel>
+                            </Grid>
 
-                                <StackPanel Grid.Column="2">
+                            <Grid Margin="0 0 0 20">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="0.8*"/>
+                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="1.1*"/>
+                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="1.1*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
                                     <TextBlock Text="Tháng (nếu có)" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
                                     <ComboBox x:Name="cboMonth" Style="{StaticResource ModernComboBox}" Height="40"/>
                                 </StackPanel>
 
-                                <StackPanel Grid.Column="4">
+                                <StackPanel Grid.Column="2">
                                     <TextBlock Text="Năm *" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
                                     <TextBox x:Name="txtYear" Style="{StaticResource ModernTextBox}" Height="40" Padding="12 0" MaxLength="4" TextChanged="InfoField_Changed"/>
                                 </StackPanel>
-                            </Grid>
 
-                            <Grid Margin="0 0 0 14">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="14"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-
-                                <StackPanel Grid.Column="0">
+                                <StackPanel Grid.Column="4">
                                     <TextBlock Text="Từ ngày (áp dụng)" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
                                     <DatePicker x:Name="dpStartDate" Style="{DynamicResource MaterialDesignOutlinedDatePicker}"
                                                 helpers:DatePickerHelper.FixCalendarLocale="True"
                                                 materialDesign:HintAssist.IsFloating="False"
-                                                materialDesign:HintAssist.Hint="dd/MM/yyyy" Height="42" Padding="10 4"/>
+                                                materialDesign:HintAssist.Hint="dd/MM/yyyy" Height="40" Padding="10 4"/>
                                 </StackPanel>
 
-                                <StackPanel Grid.Column="2">
+                                <StackPanel Grid.Column="6">
                                     <TextBlock Text="Đến ngày (áp dụng)" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
                                     <DatePicker x:Name="dpEndDate" Style="{DynamicResource MaterialDesignOutlinedDatePicker}"
                                                 helpers:DatePickerHelper.FixCalendarLocale="True"
                                                 materialDesign:HintAssist.IsFloating="False"
-                                                materialDesign:HintAssist.Hint="dd/MM/yyyy" Height="42" Padding="10 4"/>
+                                                materialDesign:HintAssist.Hint="dd/MM/yyyy" Height="40" Padding="10 4"/>
                                 </StackPanel>
                             </Grid>
 
-                            <Grid Margin="0 0 0 14">
+                            <Border Height="1" Background="#E2E8F0" Margin="0 0 0 18"/>
+
+                            <!-- Nhóm 2: Thông tin văn bản ban hành -->
+                            <TextBlock Text="THÔNG TIN VĂN BẢN BAN HÀNH" FontSize="11.5" FontWeight="Bold" Foreground="#1D4ED8" Margin="0 0 0 12"/>
+
+                            <Grid Margin="0 0 0 16">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.2*"/>
+                                    <ColumnDefinition Width="16"/>
                                     <ColumnDefinition Width="1*"/>
-                                    <ColumnDefinition Width="14"/>
-                                    <ColumnDefinition Width="1*"/>
-                                    <ColumnDefinition Width="14"/>
-                                    <ColumnDefinition Width="1.4*"/>
+                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="2.2*"/>
                                 </Grid.ColumnDefinitions>
 
                                 <StackPanel Grid.Column="0">
@@ -290,7 +306,7 @@
                                     <DatePicker x:Name="dpDocumentDate" Style="{DynamicResource MaterialDesignOutlinedDatePicker}"
                                                 helpers:DatePickerHelper.FixCalendarLocale="True"
                                                 materialDesign:HintAssist.IsFloating="False"
-                                                materialDesign:HintAssist.Hint="dd/MM/yyyy" Height="42" Padding="10 4"/>
+                                                materialDesign:HintAssist.Hint="dd/MM/yyyy" Height="40" Padding="10 4"/>
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="4">
@@ -300,8 +316,8 @@
                             </Grid>
 
                             <TextBlock Text="Ghi chú" FontWeight="SemiBold" FontSize="13" Foreground="#334155" Margin="0 0 0 6"/>
-                            <TextBox x:Name="txtNote" Style="{StaticResource ModernTextBox}" MinHeight="64" MaxHeight="110"
-                                     Padding="12 8" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+                            <TextBox x:Name="txtNote" Style="{StaticResource ModernTextBox}" MinHeight="76" MaxHeight="130"
+                                     Padding="12 10" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>
@@ -315,14 +331,14 @@
 
                     <Border Grid.Row="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14 12" Margin="0 0 0 12">
                         <Grid>
-                            <Grid.ColumnDefinitions>
+                                <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="155"/>
                                 <ColumnDefinition Width="10"/>
                                 <ColumnDefinition Width="125"/>
                                 <ColumnDefinition Width="10"/>
-                                <ColumnDefinition Width="85"/>
+                                <ColumnDefinition Width="105"/>
                                 <ColumnDefinition Width="10"/>
-                                <ColumnDefinition Width="85"/>
+                                <ColumnDefinition Width="105"/>
                                 <ColumnDefinition Width="10"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="10"/>
@@ -349,13 +365,25 @@
                             </StackPanel>
 
                             <StackPanel Grid.Column="4">
-                                <TextBlock Text="Từ giờ" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0 0 0 4"/>
-                                <TextBox x:Name="txtStartTime" Style="{StaticResource ModernTextBox}" Height="38" Padding="8 0"/>
+                                <TextBlock Text="Từ giờ (HH:mm)" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0 0 0 4"/>
+                                <TextBox x:Name="txtStartTime" Style="{StaticResource ModernTextBox}" Height="38" Padding="8 0"
+                                         MaxLength="5" HorizontalContentAlignment="Center"
+                                         materialDesign:HintAssist.Hint="07:30"
+                                         ToolTip="Nhập giờ theo định dạng HH:mm (ví dụ: 07:30)"
+                                         PreviewTextInput="TimeTextBox_PreviewTextInput"
+                                         TextChanged="TimeTextBox_TextChanged"
+                                         LostFocus="TimeTextBox_LostFocus"/>
                             </StackPanel>
 
                             <StackPanel Grid.Column="6">
-                                <TextBlock Text="Đến giờ" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0 0 0 4"/>
-                                <TextBox x:Name="txtEndTime" Style="{StaticResource ModernTextBox}" Height="38" Padding="8 0"/>
+                                <TextBlock Text="Đến giờ (HH:mm)" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0 0 0 4"/>
+                                <TextBox x:Name="txtEndTime" Style="{StaticResource ModernTextBox}" Height="38" Padding="8 0"
+                                         MaxLength="5" HorizontalContentAlignment="Center"
+                                         materialDesign:HintAssist.Hint="11:30"
+                                         ToolTip="Nhập giờ theo định dạng HH:mm (ví dụ: 11:30)"
+                                         PreviewTextInput="TimeTextBox_PreviewTextInput"
+                                         TextChanged="TimeTextBox_TextChanged"
+                                         LostFocus="TimeTextBox_LostFocus"/>
                             </StackPanel>
 
                             <StackPanel Grid.Column="8">
@@ -382,7 +410,7 @@
                         <DataGrid x:Name="dgDates" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                                   SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                                   HorizontalGridLinesBrush="#F1F5F9" HorizontalScrollBarVisibility="Auto"
-                                  RowHeight="44" Background="White" BorderThickness="0">
+                                  MinRowHeight="50" Background="White" BorderThickness="0">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="STT" Binding="{Binding SortOrder}" Width="55">
                                     <DataGridTextColumn.ElementStyle>
@@ -392,22 +420,17 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="NGÀY TRỰC" Binding="{Binding DateText}" Width="125">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTextColumn Header="THỨ" Binding="{Binding DayOfWeekVi}" Width="100">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTextColumn Header="LOẠI NGÀY" Binding="{Binding DayType}" Width="110">
+                                <DataGridTemplateColumn Header="NGÀY TRỰC" Width="145" MinWidth="130">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4">
+                                                <TextBlock Text="{Binding DateText}" FontWeight="Bold" Foreground="#0F172A" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding DayOfWeekVi, StringFormat='({0})'}" FontSize="11.5" Foreground="#64748B" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="LOẠI NGÀY" Binding="{Binding DayType}" Width="120" MinWidth="110">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -416,7 +439,7 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="GIỜ BẮT ĐẦU" Binding="{Binding StartTime}" Width="105">
+                                <DataGridTextColumn Header="GIỜ BẮT ĐẦU" Binding="{Binding StartTime}" Width="135" MinWidth="125">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -424,7 +447,7 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="GIỜ KẾT THÚC" Binding="{Binding EndTime}" Width="105">
+                                <DataGridTextColumn Header="GIỜ KẾT THÚC" Binding="{Binding EndTime}" Width="135" MinWidth="125">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -670,7 +693,7 @@
                                   SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="All"
                                   HorizontalGridLinesBrush="#E2E8F0" VerticalGridLinesBrush="#E2E8F0"
                                   HorizontalScrollBarVisibility="Auto" FrozenColumnCount="2"
-                                  RowHeight="42" Background="White" BorderThickness="0"/>
+                                  ColumnHeaderHeight="54" MinRowHeight="44" Background="White" BorderThickness="0"/>
                     </Border>
                 </Grid>
             </Grid>

@@ -13,7 +13,8 @@ namespace TaxPersonnelManagement.Services
     /// </summary>
     public static class DutyScheduleDocumentParserService
     {
-        private static readonly Regex DocNumberRegex = new(@"Số\s*:\s*([0-9]*\s*/\s*[A-Za-z0-9\-_]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex DocNumberRegex = new(@"(?:Số|So|S6|S[ốo])\s*:?\s*([0-9\s\.]*\/[A-Za-z0-9\-_]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex StandaloneDocNumberRegex = new(@"(?:^|\s)(\d{1,5})\s*(/[A-Za-z0-9\-_]{2,})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex DocDateRegex = new(@"ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex MonthYearRegex = new(@"tháng\s+(\d{1,2})\s*(?:/|năm)\s*(\d{4})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex TimeRangeRegex = new(@"(?:từ\s*)?(\d{1,2})\s*[h:]\s*(\d{2})\s*(?:đến|-|–)\s*(\d{1,2})\s*[h:]\s*(\d{2})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -129,16 +130,21 @@ namespace TaxPersonnelManagement.Services
                 }
             }
 
-            // Số thông báo
-            var docNumMatch = DocNumberRegex.Match(page1Text);
-            if (docNumMatch.Success)
+            // Số thông báo (thử trực tiếp trên page1Text và cụm header trái)
+            string leftHeaderText = string.Join(" ", page1.TextBlocks
+                .Where(b => b.X < midX && b.Y < 220)
+                .OrderBy(b => b.Y)
+                .ThenBy(b => b.X)
+                .Select(b => b.Text));
+
+            if (TryExtractDocumentNumberFromText(page1Text, out string rawNum) ||
+                TryExtractDocumentNumberFromText(leftHeaderText, out rawNum))
             {
-                string rawNum = Regex.Replace(docNumMatch.Groups[1].Value, @"\s+", "");
                 info.DocumentNumber = rawNum;
                 if (rawNum.StartsWith("/"))
                 {
                     info.DocumentNumberConfidence = 0.45;
-                    warnings.Add($"Số thông báo '{rawNum}' bị thiếu phần số đứng trước dấu '/' (có thể do đóng dấu số dạng ảnh). Cần kiểm tra và bổ sung.");
+                    warnings.Add($"Số thông báo '{rawNum}' bị thiếu phần số đứng trước dấu '/' (có thể do ký/đóng dấu số dạng ảnh). Cần kiểm tra và bổ sung.");
                 }
                 else
                 {
@@ -234,13 +240,13 @@ namespace TaxPersonnelManagement.Services
             var aboutLine = lines.FirstOrDefault(l => l.StartsWith("Về việc", StringComparison.OrdinalIgnoreCase));
             if (!string.IsNullOrWhiteSpace(aboutLine))
             {
-                info.Title = char.ToUpper(aboutLine[0]) + aboutLine.Substring(1);
+                info.Title = info.ScheduleType;
                 info.TitleConfidence = 0.95;
             }
             else if (info.Month.HasValue && info.Year.HasValue)
             {
-                info.Title = $"Lịch trực {info.ScheduleType} tháng {info.Month:00}/{info.Year}";
-                info.TitleConfidence = 0.70;
+                info.Title = info.ScheduleType;
+                info.TitleConfidence = 0.75;
             }
             else
             {
@@ -249,6 +255,33 @@ namespace TaxPersonnelManagement.Services
             }
 
             return info;
+        }
+
+        internal static bool TryExtractDocumentNumberFromText(string? text, out string documentNumber)
+        {
+            documentNumber = string.Empty;
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+
+            var match = DocNumberRegex.Match(text);
+            if (match.Success)
+            {
+                string cleaned = Regex.Replace(match.Groups[1].Value, @"[\s\.]+", "");
+                if (!string.IsNullOrWhiteSpace(cleaned))
+                {
+                    documentNumber = cleaned;
+                    return true;
+                }
+            }
+
+            var standalone = StandaloneDocNumberRegex.Match(text);
+            if (standalone.Success)
+            {
+                documentNumber = standalone.Groups[1].Value.Trim() + standalone.Groups[2].Value.Trim();
+                return true;
+            }
+
+            return false;
         }
 
         private static ParsedDutyDate BuildParsedDutyDate(ParsedTableColumn col, ParsedScheduleInfo info)

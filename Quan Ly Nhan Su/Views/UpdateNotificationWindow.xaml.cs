@@ -61,13 +61,14 @@ namespace TaxPersonnelManagement.Views
             System.Func<bool> downloadUpdateExecutor,
             System.Func<System.Threading.Tasks.Task<App.ShutdownResult>> shutdownExecutor)
         {
-            var backupRes = await backupExecutor().ConfigureAwait(false);
+            // Giữ SynchronizationContext (STA UI thread) khi gọi downloadUpdateExecutor (AutoUpdater.DownloadUpdate)
+            var backupRes = await backupExecutor();
             if (!backupRes.Succeeded)
                 return (false, backupRes);
 
             if (downloadUpdateExecutor())
             {
-                var res = await shutdownExecutor().ConfigureAwait(false);
+                var res = await shutdownExecutor();
                 return (res.Succeeded, backupRes);
             }
 

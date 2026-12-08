@@ -20,6 +20,10 @@
                 <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesignTheme.ComboBox.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
+                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            </Style>
+
             <Style x:Key="ActionBtnView" TargetType="Button">
                 <Setter Property="Width" Value="32"/>
                 <Setter Property="Height" Value="32"/>
@@ -242,7 +246,7 @@
                                       CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column"
                                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
                                       HorizontalScrollBarVisibility="Auto"
-                                      RowHeight="46" Background="White" BorderThickness="0">
+                                      MinRowHeight="46" Background="White" BorderThickness="0">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="STT" Binding="{Binding STT}" Width="55">
                                     <DataGridTextColumn.ElementStyle>
@@ -254,11 +258,11 @@
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
-                                <DataGridTemplateColumn Header="HỌ TÊN CÁN BỘ" Width="1.4*" MinWidth="170">
+                                <DataGridTemplateColumn Header="HỌ TÊN CÁN BỘ" Width="1.3*" MinWidth="160">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <StackPanel VerticalAlignment="Center" Margin="6 0">
-                                                <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
+                                            <StackPanel VerticalAlignment="Center" Margin="6 6">
+                                                <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" Foreground="#0F172A" TextWrapping="Wrap"/>
                                                 <TextBlock Text="Chưa liên kết hồ sơ" FontSize="10.5" Foreground="#D97706" FontStyle="Italic"
                                                            Visibility="{Binding UnmatchedVisibility}"/>
                                             </StackPanel>
@@ -266,40 +270,43 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
 
-                                <DataGridTextColumn Header="CHỨC VỤ" Binding="{Binding PositionDisplay}" Width="1*" MinWidth="120">
+                                <DataGridTextColumn Header="CHỨC VỤ" Binding="{Binding PositionDisplay}" Width="1.1*" MinWidth="130">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
-                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                            <Setter Property="Padding" Value="4 6"/>
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
-                                <DataGridTextColumn Header="BỘ PHẬN" Binding="{Binding DepartmentDisplay}" Width="1.2*" MinWidth="140">
+                                <DataGridTextColumn Header="BỘ PHẬN" Binding="{Binding DepartmentDisplay}" Width="1.2*" MinWidth="145">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
-                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                            <Setter Property="Padding" Value="4 6"/>
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
-                                <DataGridTextColumn Header="NỘI DUNG CÔNG VIỆC" Binding="{Binding DutyContentDisplay}" Width="1.4*" MinWidth="175">
+                                <DataGridTextColumn Header="NỘI DUNG CÔNG VIỆC" Binding="{Binding DutyContentDisplay}" Width="1.6*" MinWidth="190">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
-                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                            <Setter Property="Padding" Value="4 6"/>
                                             <Setter Property="ToolTip" Value="{Binding DutyContentDisplay}"/>
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
-                                <DataGridTemplateColumn Header="NGÀY TRỰC PHÂN CÔNG" Width="1.6*" MinWidth="200">
+                                <DataGridTemplateColumn Header="NGÀY TRỰC PHÂN CÔNG" Width="1.4*" MinWidth="180">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <Border Background="{Binding DatesBadgeBg}" CornerRadius="6" Padding="8 4" Margin="4 0" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                            <Border Background="{Binding DatesBadgeBg}" CornerRadius="6" Padding="8 4" Margin="4 6" VerticalAlignment="Center" HorizontalAlignment="Center">
                                                 <TextBlock Text="{Binding AssignedDatesSummary}" FontSize="12" FontWeight="SemiBold"
-                                                           Foreground="{Binding DatesBadgeFg}" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{Binding DatesBadgeFg}" TextWrapping="Wrap" TextAlignment="Center"
                                                            ToolTip="{Binding AssignedDatesTooltip}"/>
                                             </Border>
                                         </DataTemplate>
@@ -358,7 +365,7 @@
                                       CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column"
                                       GridLinesVisibility="All" HorizontalGridLinesBrush="#E2E8F0" VerticalGridLinesBrush="#E2E8F0"
                                       HorizontalScrollBarVisibility="Auto" FrozenColumnCount="2"
-                                      RowHeight="44" Background="White" BorderThickness="0"/>
+                                      MinRowHeight="44" Background="White" BorderThickness="0"/>
 
                             <StackPanel x:Name="panelEmptyMatrix" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Margin="20">
                                 <materialDesign:PackIcon Kind="TableOff" Width="40" Height="40" Foreground="#94A3B8" HorizontalAlignment="Center"/>
@@ -464,9 +471,9 @@
                                       CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column"
                                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
                                       HorizontalScrollBarVisibility="Auto"
-                                      RowHeight="44" Background="White" BorderThickness="0">
+                                      MinRowHeight="50" Background="White" BorderThickness="0">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="THỨ TỰ" Binding="{Binding SortOrder}" Width="75">
+                                <DataGridTextColumn Header="STT" Binding="{Binding SortOrder}" Width="65" MinWidth="55">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -475,28 +482,21 @@
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
-                                <DataGridTextColumn Header="NGÀY TRỰC" Binding="{Binding DateString}" Width="125">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                            <Setter Property="Foreground" Value="#0F172A"/>
-                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
+                                <DataGridTemplateColumn Header="NGÀY TRỰC" Width="145" MinWidth="130">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4">
+                                                <TextBlock Text="{Binding DateString}" FontWeight="Bold" Foreground="#0F172A" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding DayOfWeekVi, StringFormat='({0})'}" FontSize="11.5" Foreground="#64748B" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
 
-                                <DataGridTextColumn Header="THỨ" Binding="{Binding DayOfWeekVi}" Width="105">
+                                <DataGridTextColumn Header="LOẠI NGÀY TRỰC" Binding="{Binding DayType}" Width="160" MinWidth="150">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
-                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                            <Setter Property="Foreground" Value="#475569"/>
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-
-                                <DataGridTextColumn Header="LOẠI NGÀY TRỰC" Binding="{Binding DayType}" Width="130">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
                                             <Setter Property="VerticalAlignment" Value="Center"/>
                                             <Setter Property="FontWeight" Value="SemiBold"/>
                                             <Setter Property="Foreground" Value="#1D4ED8"/>
@@ -507,18 +507,8 @@
                                 <DataGridTextColumn Header="THỜI GIAN" Binding="{Binding TimeRangeDisplay}" Width="120">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
-                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-
-                                <DataGridTextColumn Header="SỐ LƯỢT PHÂN CÔNG" Binding="{Binding AssignedCount}" Width="145">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
                                             <Setter Property="HorizontalAlignment" Value="Center"/>
                                             <Setter Property="VerticalAlignment" Value="Center"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                            <Setter Property="Foreground" Value="#0F766E"/>
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
@@ -527,7 +517,8 @@
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
-                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                            <Setter Property="Margin" Value="0,4,0,4"/>
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>

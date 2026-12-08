@@ -784,6 +784,19 @@
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
 
+                                    <!-- 4b. NĂM GIỮ VỊ TRÍ CÔNG TÁC -->
+                                    <DataGridTemplateColumn Header="NĂM GIỮ VỊ TRÍ&#x0a;CÔNG TÁC" Width="155" MinWidth="140">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#E1F5FE" CornerRadius="6" Padding="10,4"
+                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                        Visibility="{Binding HasPositionDuration, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="{Binding DisplayPositionDuration}" FontWeight="Bold" Foreground="#0288D1" FontSize="12.5"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
                                     <!-- 5. BỘ PHẬN DỰ KIẾN ĐIỀU ĐỘNG -->
                                     <DataGridTemplateColumn Header="BỘ PHẬN DỰ KIẾN&#x0a;ĐIỀU ĐỘNG" Width="220" MinWidth="190">
                                         <DataGridTemplateColumn.CellTemplate>
@@ -1122,6 +1135,19 @@
                                                     <TextBlock Text="{Binding DisplayPosition}" FontSize="12.5" Foreground="#37474F"
                                                                TextWrapping="Wrap"/>
                                                 </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <!-- 4b. NĂM GIỮ VỊ TRÍ CÔNG TÁC -->
+                                    <DataGridTemplateColumn Header="NĂM GIỮ VỊ TRÍ&#x0a;CÔNG TÁC" Width="155" MinWidth="140">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#E1F5FE" CornerRadius="6" Padding="10,4"
+                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                        Visibility="{Binding HasPositionDuration, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="{Binding DisplayPositionDuration}" FontWeight="Bold" Foreground="#0288D1" FontSize="12.5"/>
+                                                </Border>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>

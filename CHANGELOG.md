@@ -1,5 +1,18 @@
 # Nhật ký thay đổi (CHANGELOG)
 
+## v1.7.0.0 — 2026-12-08
+- [Phân hệ Lịch trực cơ quan (Nhập PDF & Giao diện)]:
+    + Nâng cấp trích xuất PDF/OCR và phân tích lịch trực: nhận diện chính xác Số thông báo (ví dụ `519/TB-TCS1`), thông tin ngày/giờ trực, chuẩn hóa cột Chức vụ (không lặp tên bộ phận), sắp xếp cán bộ theo thứ tự `Ban lãnh đạo → Tổ Hành chính → Tổ Quản lý các khoản thu khác` và sắp xếp ngày trực từ đầu tháng đến cuối tháng.
+    + Thiết kế lại giao diện bảng Danh sách đợt lịch trực: hiển thị đầy đủ tên lịch trực, bỏ cột `Người tạo` & `Ngày tạo`, bổ sung tháng/năm bên dưới `Thời gian áp dụng`, nâng cấp hiển thị badge `Loại lịch`, `Số ngày trực`, `Số lượt phân công` và `Trạng thái`.
+    + Tối ưu bảng trong popup Chi tiết & Kiểm tra trước khi lưu: căn giữa tiêu đề các cột bảng; bật xuống dòng tự động (`TextWrapping`) ở cột `Chức vụ`, `Bộ phận`, `Nội dung công việc`, `Ghi chú`; sửa định dạng ô nhập giờ và khắc phục cắt dấu `X` ở ma trận; bỏ lặp `T7 • Thứ 7` ở tiêu đề ngày; đổi `Thứ tự` thành `STT`, gộp thứ xuống dưới `Ngày trực` và bỏ các cột dư thừa.
+- [Chuẩn hóa Công thức Tính Ngày Phép Năm]:
+    + Đồng bộ công thức tính số ngày phép năm theo BLLĐ 2019 và quy tắc đối chiếu file BHXH: tính tổng số tháng công tác đến `31/12` năm tính phép (cứ đủ 60 tháng = 5 năm cộng thêm 01 ngày); trường hợp mới vào làm trong năm tính theo số tháng làm việc thực tế (`12 - tháng bắt đầu + 1`).
+    + Áp dụng thống nhất trên cả màn hình Chi tiết nghỉ phép / Xuất Excel và Hồ sơ chi tiết cán bộ.
+- [Phân hệ Luân chuyển, Điều động]:
+    + Bổ sung cột `Năm giữ vị trí công tác` (`X năm Y tháng`, đồng bộ logic từ màn hình Thời gian công tác) cho cả 2 bảng Trong kế hoạch và Ngoài kế hoạch.
+    + Cập nhật Xuất Excel: thêm cột `Năm giữ vị trí công tác` sau `Bộ phận dự kiến đến` chỉ áp dụng cho mục `Chưa thực hiện`.
+    + Bổ sung 2 sheet mới khi xuất Excel: `Tăng, giảm` (thống kê nhân sự hiện tại, đến, đi, sau điều động, tăng/giảm theo từng tổ) và `Sau sắp xếp` (so sánh danh sách công chức trước và sau điều động theo từng tổ, tô màu phân biệt nhân sự thay đổi vị trí).
+
 ## v1.6.8.0 — 2026-11-07
 - [Phân quyền Vai trò Chi tiết (Granular Dynamic RBAC)]:
     + Tách biệt độc lập quyền Nhập Excel và Xuất Excel cho từng phân hệ nghiệp vụ:
