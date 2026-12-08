@@ -14,6 +14,75 @@ namespace TaxPersonnelManagement.Services
     /// </summary>
     public sealed class PdfOcrService : IDisposable
     {
+        static PdfOcrService()
+        {
+            EnsureTesseractNativeSearchPath();
+        }
+
+        private static void EnsureTesseractNativeSearchPath()
+        {
+            try
+            {
+                string baseX64 = Path.Combine(AppContext.BaseDirectory, "x64");
+                if (File.Exists(Path.Combine(baseX64, "tesseract50.dll")) &&
+                    File.Exists(Path.Combine(baseX64, "leptonica-1.82.0.dll")))
+                {
+                    return;
+                }
+
+                string? searchDirsRaw = AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") as string;
+                if (string.IsNullOrWhiteSpace(searchDirsRaw))
+                    return;
+
+                string? lepPath = null;
+                string? tessPath = null;
+                foreach (string dir in searchDirsRaw.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (!Directory.Exists(dir)) continue;
+
+                    string candidateLep = Path.Combine(dir, "leptonica-1.82.0.dll");
+                    if (lepPath == null && File.Exists(candidateLep))
+                        lepPath = candidateLep;
+
+                    string candidateTess = Path.Combine(dir, "tesseract50.dll");
+                    if (tessPath == null && File.Exists(candidateTess))
+                        tessPath = candidateTess;
+                }
+
+                if (lepPath == null || tessPath == null)
+                    return;
+
+                string lepDir = Path.GetDirectoryName(lepPath)!;
+                if (Path.GetFileName(lepDir).Equals("x64", StringComparison.OrdinalIgnoreCase))
+                {
+                    TesseractEnviornment.CustomSearchPath = Path.GetDirectoryName(lepDir)!;
+                    return;
+                }
+
+                // Trong bản PublishSingleFile, .NET giải nén DLL vào thư mục phẳng không có thư mục con x64/
+                // mà Tesseract 5.2 (InteropDotNet) bắt buộc tìm trong <CustomSearchPath>\x64\
+                string customRoot = Path.Combine(Path.GetTempPath(), "QuanLyNhanSu_OcrNative");
+                string customX64 = Path.Combine(customRoot, "x64");
+                Directory.CreateDirectory(customX64);
+
+                CopyIfNeeded(lepPath, Path.Combine(customX64, "leptonica-1.82.0.dll"));
+                CopyIfNeeded(tessPath, Path.Combine(customX64, "tesseract50.dll"));
+
+                TesseractEnviornment.CustomSearchPath = customRoot;
+            }
+            catch (Exception ex)
+            {
+                App.DebugLog($"EnsureTesseractNativeSearchPath error: {ex.Message}");
+            }
+        }
+
+        private static void CopyIfNeeded(string src, string dst)
+        {
+            var srcInfo = new FileInfo(src);
+            if (!File.Exists(dst) || new FileInfo(dst).Length != srcInfo.Length)
+                File.Copy(src, dst, overwrite: true);
+        }
+
         private readonly string _tessDataPath;
         private readonly string _language;
         private readonly bool _enablePreprocessing;

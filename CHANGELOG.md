@@ -1,5 +1,9 @@
 # Nhật ký thay đổi (CHANGELOG)
 
+## v1.7.0.1 — 2026-12-08
+- [Sửa lỗi OCR Số hiệu văn bản trên bản đóng gói Single-File EXE]:
+    + Khắc phục lỗi thư viện Tesseract OCR (`leptonica-1.82.0.dll`, `tesseract50.dll`) không tìm thấy thư mục `x64\` khi chạy ở chế độ `PublishSingleFile`, khiến phần mềm không đọc được phần số trước `/TB-...` (ví dụ `519/TB-TCS1`) trong file PDF đã ký số.
+
 ## v1.7.0.0 — 2026-12-08
 - [Phân hệ Lịch trực cơ quan (Nhập PDF & Giao diện)]:
     + Nâng cấp trích xuất PDF/OCR và phân tích lịch trực: nhận diện chính xác Số thông báo (ví dụ `519/TB-TCS1`), thông tin ngày/giờ trực, chuẩn hóa cột Chức vụ (không lặp tên bộ phận), sắp xếp cán bộ theo thứ tự `Ban lãnh đạo → Tổ Hành chính → Tổ Quản lý các khoản thu khác` và sắp xếp ngày trực từ đầu tháng đến cuối tháng.

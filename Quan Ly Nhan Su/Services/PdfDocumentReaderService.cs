@@ -510,8 +510,9 @@ namespace TaxPersonnelManagement.Services
                         return digitsMatch.Groups[1].Value + existingSuffix;
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                App.DebugLog($"TryExtractHeaderDocumentNumberWithOcr error: {ex.Message}");
             }
 
             return null;
