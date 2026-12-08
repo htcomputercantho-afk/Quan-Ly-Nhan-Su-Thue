@@ -1,0 +1,32 @@
+BaseDir: D:\Code\Quan-Ly-Nhan-Su-Thue\Quan Ly Nhan Su\bin\TestPublish\
+NATIVE_DLL_SEARCH_DIRECTORIES: C:\Users\ERIS\AppData\Local\Temp\.net\Quan_Ly_Nhan_Su\KOY792efOcIA\;D:\Code\Quan-Ly-Nhan-Su-Thue\Quan Ly Nhan Su\bin\TestPublish\;C:\Users\ERIS\AppData\Local\Temp\.net\Quan_Ly_Nhan_Su\KOY792efOcIA;
+Extraction: Success, Pages=3, Err=
+Parsed DocNum: '/TB-TCS1'
+Header blocks (36): THUẾ@(67.2,66,34.6x11.5) | THÀNH@(105,66.1,45.5x11.4) | PHỐ@(153.7,66,26x11.5) | QUẢNG@(183.2,66,46.8x11.5) | NINH@(233.3,68.9,32.4x8.6) | CỘNG@(311,67.3,38.9x10.3) | THUẾ@(36,81,36.7x11.5) | CƠ@(76,83,19.5x9.5) | SỞ@(98.8,81,17.3x11.5) | 1@(119.4,83.8,6.5x8.8) | THÀNH@(129.1,81,47.6x11.5) | PHỐ@(180,81,28.1x11.5) | QUẢNG@(211.5,81,48.3x11.5) | NINH@(263.1,84,33.9x8.6) | Số:@(109.3,103.9,17.3x11.5) | /TB-TCS1@(168.9,106.5,54.9x9) | THÔNG@(269,151.2,52.2x12.5) | BÁO@(324.7,151.2,30.3x12.5) | Về@(104.4,169.7,16.4x12.5) | việc@(124.3,172.4,23.4x9.7) | trực@(151.1,173.8,22.4x8.3) | giải@(177,172.4,20.9x9.7) | quyết@(201.5,169.7,31x12.5) | công@(236.1,172.7,27.1x9.5) | việc@(266.8,172.4,23.4x9.7) | vào@(293.6,172.7,20.2x9.5) | ngày@(317.3,172.7,27.1x9.5) | Thực@(121.1,204.1,28.5x9.4) | hiện@(153.8,204.1,23.2x9.4) | Công@(181.4,204.3,29.2x9.2) | văn@(215,204.5,19.5x9) | số@(238.9,201.4,12.2x12.1) | 1807/TTHT-CT@(255.4,204.1,87x9.4) | về@(158,219.3,13x12.1) | tổ@(203.3,219.3,10.5x12.1) | tiếp@(276.4,219.3,20.2x12.1)
+OCR DocNum: ''
+CustomSearchPath: ''
+PdfOcrService test EX: System.InvalidOperationException: Không thể khởi tạo Tesseract OCR Engine (ngôn ngữ 'eng'): Exception has been thrown by the target of an invocation.
+ ---> System.Reflection.TargetInvocationException: Exception has been thrown by the target of an invocation.
+ ---> System.ArgumentNullException: Value cannot be null. (Parameter 'path1')
+   at System.ArgumentNullException.Throw(String paramName)
+   at System.IO.Path.Combine(String path1, String path2)
+   at InteropDotNet.LibraryLoader.InternalLoadLibrary(String baseDirectory, String platformName, String fileName)
+   at InteropDotNet.LibraryLoader.LoadLibrary(String fileName, String platformName)
+   at InteropRuntimeImplementer.LeptonicaApiSignaturesInstance.LeptonicaApiSignaturesImplementation..ctor(LibraryLoader loader)
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeDirectByRefWithFewArgs(Object obj, Span`1 copyOfArgs, BindingFlags invokeAttr)
+   --- End of inner exception stack trace ---
+   at System.Reflection.MethodBaseInvoker.InvokeDirectByRefWithFewArgs(Object obj, Span`1 copyOfArgs, BindingFlags invokeAttr)
+   at System.Reflection.MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)
+   at System.Reflection.RuntimeConstructorInfo.Invoke(BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)
+   at System.RuntimeType.CreateInstanceImpl(BindingFlags bindingAttr, Binder binder, Object[] args, CultureInfo culture)
+   at InteropDotNet.InteropRuntimeImplementer.CreateInstance[T]()
+   at Tesseract.Interop.LeptonicaApi.Initialize()
+   at Tesseract.Interop.TessApi.Initialize()
+   at Tesseract.Interop.TessApi.get_Native()
+   at Tesseract.TesseractEngine..ctor(String datapath, String language, EngineMode engineMode, IEnumerable`1 configFiles, IDictionary`2 initialOptions, Boolean setOnlyNonDebugVariables)
+   at TaxPersonnelManagement.Services.PdfOcrService.EnsureEngineInitialized()
+   --- End of inner exception stack trace ---
+   at TaxPersonnelManagement.Services.PdfOcrService.EnsureEngineInitialized()
+   at TaxPersonnelManagement.Services.PdfOcrService.RecognizeSingleLine(SKBitmap sourceBitmap, String whitelist, CancellationToken cancellationToken)
+   at TaxPersonnelManagement.App.Application_Startup(Object sender, StartupEventArgs e)

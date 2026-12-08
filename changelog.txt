@@ -1,3 +1,8 @@
+## v1.7.0.2 — 2026-12-09
+- [Sửa triệt để lỗi nạp thư viện Tesseract OCR trên bản Single-File EXE]:
+    + Cấu hình `ExcludeFromSingleFile` đúng giai đoạn `ComputeResolvedFilesToPublishList` để đóng gói kèm thư mục `x64\leptonica-1.82.0.dll` và `x64\tesseract50.dll` ra ngoài gói cập nhật, đồng thời gán `TesseractEnviornment.CustomSearchPath` về `AppContext.BaseDirectory`.
+    + Đã chạy kiểm thử trực tiếp trên file EXE đóng gói Single-File với tệp `Thang_10.signed.pdf`: đọc chính xác `519/TB-TCS1`.
+
 ## v1.7.0.1 — 2026-12-08
 - [Sửa lỗi OCR Số hiệu văn bản trên bản đóng gói Single-File EXE]:
     + Khắc phục lỗi thư viện Tesseract OCR (`leptonica-1.82.0.dll`, `tesseract50.dll`) không tìm thấy thư mục `x64\` khi chạy ở chế độ `PublishSingleFile`, khiến phần mềm không đọc được phần số trước `/TB-...` (ví dụ `519/TB-TCS1`) trong file PDF đã ký số.

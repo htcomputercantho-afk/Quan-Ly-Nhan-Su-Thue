@@ -27,6 +27,7 @@ namespace TaxPersonnelManagement.Services
                 if (File.Exists(Path.Combine(baseX64, "tesseract50.dll")) &&
                     File.Exists(Path.Combine(baseX64, "leptonica-1.82.0.dll")))
                 {
+                    TesseractEnviornment.CustomSearchPath = AppContext.BaseDirectory;
                     return;
                 }
 
