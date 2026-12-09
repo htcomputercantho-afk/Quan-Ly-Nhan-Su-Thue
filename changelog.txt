@@ -1,3 +1,11 @@
+## v1.7.0.3 — 2026-12-09
+- [Thiết kế lại Popup Thông báo Cập nhật (UpdateNotificationWindow)]:
+    + Nâng cấp giao diện popup hiện đại, rộng rãi (`680×620`) với header gradient xanh, thẻ so sánh phiên bản `Hiện tại → Mới nhất` và nút kéo thả / đóng nhanh.
+    + Định dạng lại nội dung cập nhật thành từng thẻ phiên bản dễ đọc: badge phiên bản, nhãn `Mới nhất`, ngày phát hành, thanh nhấn mục lớn và gạch đầu dòng thụt lề rõ ràng; mặc định hiển thị 3 phiên bản gần nhất kèm nút `"Xem tất cả phiên bản"`.
+- [Tối ưu Giao diện & Trải nghiệm Lịch trực cơ quan]:
+    + Tab Danh sách đợt lịch trực: hiển thị đúng tên đợt lịch `"Về việc..."` trích xuất từ PDF; cột `Thời gian áp dụng` chỉ hiển thị `Tháng XX/YYYY`.
+    + Tab Tra cứu lịch trực: bỏ nút `"Xem chi tiết"` dư thừa (giữ lại mũi tên mở rộng gọn gàng); gộp ô `Ngày trực` theo từng ngày cho dễ theo dõi và khắc phục lỗi không cuộn được con lăn chuột.
+
 ## v1.7.0.2 — 2026-12-09
 - [Sửa triệt để lỗi nạp thư viện Tesseract OCR trên bản Single-File EXE]:
     + Cấu hình `ExcludeFromSingleFile` đúng giai đoạn `ComputeResolvedFilesToPublishList` để đóng gói kèm thư mục `x64\leptonica-1.82.0.dll` và `x64\tesseract50.dll` ra ngoài gói cập nhật, đồng thời gán `TesseractEnviornment.CustomSearchPath` về `AppContext.BaseDirectory`.

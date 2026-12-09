@@ -67,6 +67,24 @@ namespace TaxPersonnelManagement.Views
             public Brush StatusFg { get; set; } = Brushes.Black;
         }
 
+        public class LookupDateGroupViewModel
+        {
+            public DateTime Date { get; set; }
+            public string DateText => Date.ToString("dd/MM/yyyy");
+            public string DayOfWeekVi => Date.DayOfWeek switch
+            {
+                DayOfWeek.Monday => "Thứ Hai",
+                DayOfWeek.Tuesday => "Thứ Ba",
+                DayOfWeek.Wednesday => "Thứ Tư",
+                DayOfWeek.Thursday => "Thứ Năm",
+                DayOfWeek.Friday => "Thứ Sáu",
+                DayOfWeek.Saturday => "Thứ Bảy",
+                DayOfWeek.Sunday => "Chủ Nhật",
+                _ => ""
+            };
+            public List<LookupRowViewModel> Entries { get; set; } = new();
+        }
+
         public class LookupMonthGroupViewModel : System.ComponentModel.INotifyPropertyChanged
         {
             private bool _isExpanded;
@@ -75,6 +93,7 @@ namespace TaxPersonnelManagement.Views
             public string MonthTitle => $"Tháng {Month:00}/{Year}";
             public string SummaryText { get; set; } = string.Empty;
             public List<LookupRowViewModel> Entries { get; set; } = new();
+            public List<LookupDateGroupViewModel> DateGroups { get; set; } = new();
 
             public bool IsExpanded
             {
@@ -90,7 +109,7 @@ namespace TaxPersonnelManagement.Views
                 }
             }
 
-            public string ToggleActionText => IsExpanded ? "Thu gọn ▲" : "Xem chi tiết ▼";
+            public string ToggleActionText => IsExpanded ? "Thu gọn" : "Xem chi tiết";
 
             public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         }
@@ -192,12 +211,24 @@ namespace TaxPersonnelManagement.Views
             }
         }
 
-        private static string FormatScheduleDisplayTitle(string? title, string? scheduleType)
+        private static string FormatScheduleDisplayTitle(string? title, string? scheduleType, int? month = null, int? year = null)
         {
             if (string.IsNullOrWhiteSpace(title))
+            {
+                if (month.HasValue && year.HasValue && !string.IsNullOrWhiteSpace(scheduleType))
+                    return $"Lịch trực {scheduleType} tháng {month:00}/{year}";
                 return string.IsNullOrWhiteSpace(scheduleType) ? string.Empty : scheduleType;
+            }
 
-            return title.Trim();
+            string trimmed = title.Trim();
+            if (!string.IsNullOrWhiteSpace(scheduleType) &&
+                string.Equals(trimmed, scheduleType.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                month.HasValue && year.HasValue)
+            {
+                return $"Lịch trực {scheduleType} tháng {month:00}/{year}";
+            }
+
+            return trimmed;
         }
 
         private void ScheduleFilter_Changed(object sender, SelectionChangedEventArgs e)
@@ -251,22 +282,13 @@ namespace TaxPersonnelManagement.Views
                     var d = dtos[i];
                     bool isDraft = string.Equals(d.Status, "Draft", StringComparison.OrdinalIgnoreCase);
 
-                    string timeRange = (d.StartDate.HasValue || d.EndDate.HasValue)
-                        ? $"{(d.StartDate.HasValue ? d.StartDate.Value.ToString("dd/MM/yyyy") : "?")} - {(d.EndDate.HasValue ? d.EndDate.Value.ToString("dd/MM/yyyy") : "?")}"
-                        : (d.Month.HasValue ? $"Tháng {d.Month:00}/{d.Year}" : $"Năm {d.Year}");
+                    string timeRange = d.Month.HasValue
+                        ? $"Tháng {d.Month:00}/{d.Year}"
+                        : (d.StartDate.HasValue
+                            ? $"Tháng {d.StartDate.Value.Month:00}/{d.StartDate.Value.Year}"
+                            : $"Năm {d.Year}");
 
                     string timeRangeSub = "";
-                    if (d.StartDate.HasValue || d.EndDate.HasValue)
-                    {
-                        if (d.Month.HasValue)
-                            timeRangeSub = $"Tháng {d.Month:00}/{d.Year}";
-                        else if (d.StartDate.HasValue && d.EndDate.HasValue &&
-                                 d.StartDate.Value.Month == d.EndDate.Value.Month &&
-                                 d.StartDate.Value.Year == d.EndDate.Value.Year)
-                            timeRangeSub = $"Tháng {d.StartDate.Value.Month:00}/{d.StartDate.Value.Year}";
-                        else if (d.Year > 0)
-                            timeRangeSub = $"Năm {d.Year}";
-                    }
 
                     var (typeBg, typeFg, typeBorder) = d.ScheduleType switch
                     {
@@ -284,7 +306,7 @@ namespace TaxPersonnelManagement.Views
                     {
                         STT = i + 1,
                         Id = d.Id,
-                        Title = FormatScheduleDisplayTitle(d.Title, d.ScheduleType),
+                        Title = FormatScheduleDisplayTitle(d.Title, d.ScheduleType, d.Month, d.Year),
                         ScheduleType = d.ScheduleType,
                         TimeRangeText = timeRange,
                         TimeRangeSubText = timeRangeSub,
@@ -484,13 +506,22 @@ namespace TaxPersonnelManagement.Views
                             .ThenBy(e => GetDutyPositionRank(e.PositionDisplay))
                             .ThenBy(e => e.FullName)
                             .ToList();
-                        int dayCount = entries.Select(e => e.Date.Date).Distinct().Count();
+                        var dateGroups = entries
+                            .GroupBy(e => e.Date.Date)
+                            .OrderBy(dg => dg.Key)
+                            .Select(dg => new LookupDateGroupViewModel
+                            {
+                                Date = dg.Key,
+                                Entries = dg.ToList()
+                            })
+                            .ToList();
                         return new LookupMonthGroupViewModel
                         {
                             Year = g.Key.Year,
                             Month = g.Key.Month,
-                            SummaryText = $"{entries.Count} lượt phân công trực  •  {dayCount} ngày trực",
+                            SummaryText = $"{entries.Count} lượt phân công trực  •  {dateGroups.Count} ngày trực",
                             Entries = entries,
+                            DateGroups = dateGroups,
                             IsExpanded = false
                         };
                     })
@@ -665,6 +696,18 @@ namespace TaxPersonnelManagement.Views
                 LoadSchedules();
                 OpenDetailDialog(dlg.CreatedScheduleId);
             }
+        }
+
+        private void LookupDataGrid_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (svLookupMonths == null || e.Handled) return;
+            e.Handled = true;
+            var eventArg = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+            {
+                RoutedEvent = UIElement.MouseWheelEvent,
+                Source = sender
+            };
+            svLookupMonths.RaiseEvent(eventArg);
         }
 
         private void DgSchedules_MouseDoubleClick(object sender, MouseButtonEventArgs e)

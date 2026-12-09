@@ -26,6 +26,8 @@
                 <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesignTheme.ComboBox.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
             <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
                 <Setter Property="HorizontalContentAlignment" Value="Center"/>
             </Style>
@@ -324,18 +326,14 @@
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTemplateColumn Width="205" MinWidth="195">
+                        <DataGridTemplateColumn Width="155" MinWidth="140">
                             <DataGridTemplateColumn.Header>
-                                <TextBlock Text="THỜI GIAN ÁP DỤNG" ToolTip="Tháng/Năm hoặc khoảng ngày áp dụng của đợt lịch" HorizontalAlignment="Center"/>
+                                <TextBlock Text="THỜI GIAN ÁP DỤNG" ToolTip="Tháng/Năm áp dụng của đợt lịch" HorizontalAlignment="Center"/>
                             </DataGridTemplateColumn.Header>
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8 6">
-                                        <TextBlock Text="{Binding TimeRangeText}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A"
-                                                   HorizontalAlignment="Center" ToolTip="{Binding TimeRangeText}"/>
-                                        <TextBlock Text="{Binding TimeRangeSubText}" FontSize="11.5" Foreground="#64748B"
-                                                   Margin="0 2 0 0" HorizontalAlignment="Center" Visibility="{Binding TimeRangeSubVisibility}"/>
-                                    </StackPanel>
+                                    <TextBlock Text="{Binding TimeRangeText}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{Binding TimeRangeText}"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
@@ -427,87 +425,96 @@
                                 <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Margin="0 0 0 10" Padding="14 10">
                                     <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Background="Transparent" BorderThickness="0">
                                         <Expander.Header>
-                                            <DockPanel LastChildFill="False" Margin="4 2">
-                                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Border Width="34" Height="34" CornerRadius="8" Background="#EFF6FF" Margin="0 0 10 0">
-                                                        <materialDesign:PackIcon Kind="CalendarMonthOutline" Width="19" Height="19" Foreground="#1D4ED8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                    </Border>
-                                                    <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding MonthTitle}" FontSize="14.5" FontWeight="Bold" Foreground="#0F172A"/>
-                                                        <TextBlock Text="{Binding SummaryText}" FontSize="12" Foreground="#64748B" Margin="0 2 0 0"/>
-                                                    </StackPanel>
-                                                </StackPanel>
-                                                <Border DockPanel.Dock="Right" Background="#F1F5F9" CornerRadius="12" Padding="12 5" VerticalAlignment="Center" Margin="12 0 0 0">
-                                                    <TextBlock Text="{Binding ToggleActionText}" FontSize="12" FontWeight="SemiBold" Foreground="#1D4ED8"/>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4 2">
+                                                <Border Width="34" Height="34" CornerRadius="8" Background="#EFF6FF" Margin="0 0 10 0">
+                                                    <materialDesign:PackIcon Kind="CalendarMonthOutline" Width="19" Height="19" Foreground="#1D4ED8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
-                                            </DockPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding MonthTitle}" FontSize="14.5" FontWeight="Bold" Foreground="#0F172A"/>
+                                                    <TextBlock Text="{Binding SummaryText}" FontSize="12" Foreground="#64748B" Margin="0 2 0 0"/>
+                                                </StackPanel>
+                                            </StackPanel>
                                         </Expander.Header>
 
-                                        <DataGrid ItemsSource="{Binding Entries}" AutoGenerateColumns="False" IsReadOnly="True"
-                                                  CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column"
-                                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
-                                                  MinRowHeight="42" Background="White" BorderThickness="0 1 0 0" BorderBrush="#E2E8F0"
-                                                  Margin="0 10 0 2">
-                                            <DataGrid.Columns>
-                                                <DataGridTextColumn Header="NGÀY TRỰC" Binding="{Binding DateText}" Width="115">
-                                                    <DataGridTextColumn.ElementStyle>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="FontWeight" Value="Bold"/>
-                                                            <Setter Property="Foreground" Value="#0F172A"/>
-                                                            <Setter Property="HorizontalAlignment" Value="Center"/>
-                                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                                        </Style>
-                                                    </DataGridTextColumn.ElementStyle>
-                                                </DataGridTextColumn>
+                                        <Border BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Margin="0 10 0 2" ClipToBounds="True" Background="White">
+                                            <StackPanel>
+                                                <!-- Header -->
+                                                <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0 0 0 1" Height="40">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="130"/>
+                                                            <ColumnDefinition Width="1.3*"/>
+                                                            <ColumnDefinition Width="1*"/>
+                                                            <ColumnDefinition Width="1.2*"/>
+                                                            <ColumnDefinition Width="1.5*"/>
+                                                            <ColumnDefinition Width="130"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="NGÀY TRỰC" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="HỌ VÀ TÊN" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="2" Text="CHỨC VỤ" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="3" Text="BỘ PHẬN" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="4" Text="NỘI DUNG CÔNG VIỆC" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="5" Text="TRẠNG THÁI" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                </Border>
 
-                                                <DataGridTextColumn Header="HỌ VÀ TÊN" Binding="{Binding FullName}" Width="1.3*" MinWidth="150">
-                                                    <DataGridTextColumn.ElementStyle>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="FontWeight" Value="SemiBold"/>
-                                                            <Setter Property="Foreground" Value="#1E293B"/>
-                                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                                        </Style>
-                                                    </DataGridTextColumn.ElementStyle>
-                                                </DataGridTextColumn>
-
-                                                <DataGridTextColumn Header="CHỨC VỤ" Binding="{Binding PositionDisplay}" Width="1*" MinWidth="115">
-                                                    <DataGridTextColumn.ElementStyle>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                                        </Style>
-                                                    </DataGridTextColumn.ElementStyle>
-                                                </DataGridTextColumn>
-
-                                                <DataGridTextColumn Header="BỘ PHẬN" Binding="{Binding DepartmentDisplay}" Width="1.2*" MinWidth="140">
-                                                    <DataGridTextColumn.ElementStyle>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                                        </Style>
-                                                    </DataGridTextColumn.ElementStyle>
-                                                </DataGridTextColumn>
-
-                                                <DataGridTextColumn Header="NỘI DUNG CÔNG VIỆC" Binding="{Binding DutyContentDisplay}" Width="1.5*" MinWidth="160">
-                                                    <DataGridTextColumn.ElementStyle>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                                            <Setter Property="ToolTip" Value="{Binding DutyContentDisplay}"/>
-                                                        </Style>
-                                                    </DataGridTextColumn.ElementStyle>
-                                                </DataGridTextColumn>
-
-                                                <DataGridTemplateColumn Header="TRẠNG THÁI" Width="130">
-                                                    <DataGridTemplateColumn.CellTemplate>
+                                                <!-- Nhóm theo từng ngày trực (gộp ô NGÀY TRỰC) -->
+                                                <ItemsControl ItemsSource="{Binding DateGroups}">
+                                                    <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Border Background="{Binding StatusBg}" CornerRadius="10" Padding="10 3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="Bold" Foreground="{Binding StatusFg}"/>
+                                                            <Border BorderBrush="#CBD5E1" BorderThickness="0 0 0 1">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="130"/>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                    </Grid.ColumnDefinitions>
+
+                                                                    <!-- Ô NGÀY TRỰC gộp chung -->
+                                                                    <Border Grid.Column="0" Background="#FAFCFF" BorderBrush="#E2E8F0" BorderThickness="0 0 1 0">
+                                                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8">
+                                                                            <TextBlock Text="{Binding DateText}" FontSize="13" FontWeight="Bold" Foreground="#0F172A" HorizontalAlignment="Center"/>
+                                                                            <TextBlock Text="{Binding DayOfWeekVi}" FontSize="11.5" Foreground="#64748B" HorizontalAlignment="Center" Margin="0 2 0 0"/>
+                                                                        </StackPanel>
+                                                                    </Border>
+
+                                                                    <!-- Danh sách cán bộ trực trong ngày -->
+                                                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Entries}">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate>
+                                                                                <Border BorderBrush="#F1F5F9" BorderThickness="0 0 0 1" MinHeight="42" Background="White">
+                                                                                    <Grid>
+                                                                                        <Grid.ColumnDefinitions>
+                                                                                            <ColumnDefinition Width="1.3*"/>
+                                                                                            <ColumnDefinition Width="1*"/>
+                                                                                            <ColumnDefinition Width="1.2*"/>
+                                                                                            <ColumnDefinition Width="1.5*"/>
+                                                                                            <ColumnDefinition Width="130"/>
+                                                                                        </Grid.ColumnDefinitions>
+
+                                                                                        <TextBlock Grid.Column="0" Text="{Binding FullName}" FontWeight="SemiBold" Foreground="#1E293B"
+                                                                                                   VerticalAlignment="Center" TextWrapping="Wrap" Margin="10 6"/>
+                                                                                        <TextBlock Grid.Column="1" Text="{Binding PositionDisplay}" Foreground="#334155"
+                                                                                                   VerticalAlignment="Center" TextWrapping="Wrap" Margin="8 6"/>
+                                                                                        <TextBlock Grid.Column="2" Text="{Binding DepartmentDisplay}" Foreground="#334155"
+                                                                                                   VerticalAlignment="Center" TextWrapping="Wrap" Margin="8 6"/>
+                                                                                        <TextBlock Grid.Column="3" Text="{Binding DutyContentDisplay}" Foreground="#334155"
+                                                                                                   VerticalAlignment="Center" TextWrapping="Wrap" Margin="8 6" ToolTip="{Binding DutyContentDisplay}"/>
+                                                                                        <Border Grid.Column="4" Background="{Binding StatusBg}" CornerRadius="10" Padding="10 3"
+                                                                                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                                            <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="Bold" Foreground="{Binding StatusFg}"/>
+                                                                                        </Border>
+                                                                                    </Grid>
+                                                                                </Border>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </Grid>
                                                             </Border>
                                                         </DataTemplate>
-                                                    </DataGridTemplateColumn.CellTemplate>
-                                                </DataGridTemplateColumn>
-                                            </DataGrid.Columns>
-                                        </DataGrid>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
                                     </Expander>
                                 </Border>
                             </DataTemplate>

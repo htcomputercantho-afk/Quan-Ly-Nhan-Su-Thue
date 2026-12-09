@@ -189,6 +189,27 @@ namespace TaxPersonnelManagement
 
         private async void Application_Startup(object sender, StartupEventArgs e)
         {
+            if (e.Args.Length >= 1 && e.Args[0] == "--preview-update")
+            {
+                string changelogPath = Path.GetFullPath("changelog.txt");
+                var previewArgs = new AutoUpdaterDotNET.UpdateInfoEventArgs
+                {
+                    InstalledVersion = new Version("1.6.9.0"),
+                    CurrentVersion = "1.7.0.2",
+                    ChangelogURL = File.Exists(changelogPath)
+                        ? new Uri(changelogPath).AbsoluteUri
+                        : "https://raw.githubusercontent.com/htcomputercantho-afk/Quan-Ly-Nhan-Su-Thue/main/changelog.txt"
+                };
+                var previewWin = new UpdateNotificationWindow(previewArgs)
+                {
+                    Topmost = true
+                };
+                previewWin.Loaded += (_, _) => previewWin.Activate();
+                previewWin.ShowDialog();
+                Shutdown(0);
+                return;
+            }
+
             // BẮT BUỘC: Ngăn WPF implicit shutdown khi cửa sổ chính/đăng nhập đóng trước khi Coordinator hoàn tất
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             this.SessionEnding += Application_SessionEnding;

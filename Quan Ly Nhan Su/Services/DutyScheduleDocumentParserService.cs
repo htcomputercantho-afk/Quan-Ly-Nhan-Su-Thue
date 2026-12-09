@@ -237,15 +237,30 @@ namespace TaxPersonnelManagement.Services
             var lines = page1Text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(l => l.Trim())
                 .ToList();
-            var aboutLine = lines.FirstOrDefault(l => l.StartsWith("Về việc", StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(aboutLine))
+            int aboutIdx = lines.FindIndex(l => l.StartsWith("Về việc", StringComparison.OrdinalIgnoreCase));
+            if (aboutIdx >= 0)
             {
-                info.Title = info.ScheduleType;
+                string fullAbout = lines[aboutIdx];
+                if (aboutIdx + 1 < lines.Count)
+                {
+                    string next = lines[aboutIdx + 1];
+                    if (!next.StartsWith("Thực hiện", StringComparison.OrdinalIgnoreCase) &&
+                        !next.StartsWith("Căn cứ", StringComparison.OrdinalIgnoreCase) &&
+                        !next.StartsWith("Theo", StringComparison.OrdinalIgnoreCase) &&
+                        !next.StartsWith("Kính", StringComparison.OrdinalIgnoreCase) &&
+                        !next.StartsWith("I.", StringComparison.OrdinalIgnoreCase) &&
+                        !next.StartsWith("1.", StringComparison.OrdinalIgnoreCase) &&
+                        next.Length <= 80)
+                    {
+                        fullAbout = $"{fullAbout} {next}";
+                    }
+                }
+                info.Title = fullAbout;
                 info.TitleConfidence = 0.95;
             }
             else if (info.Month.HasValue && info.Year.HasValue)
             {
-                info.Title = info.ScheduleType;
+                info.Title = $"Lịch trực {info.ScheduleType} tháng {info.Month:00}/{info.Year}";
                 info.TitleConfidence = 0.75;
             }
             else

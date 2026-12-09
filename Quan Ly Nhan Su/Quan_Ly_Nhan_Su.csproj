@@ -8,9 +8,9 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Quan_Ly_Nhan_Su</AssemblyName>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>1.7.0.2</Version>
-    <AssemblyVersion>1.7.0.2</AssemblyVersion>
-    <FileVersion>1.7.0.2</FileVersion>
+    <Version>1.7.0.3</Version>
+    <AssemblyVersion>1.7.0.3</AssemblyVersion>
+    <FileVersion>1.7.0.3</FileVersion>
 
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
@@ -63,6 +63,7 @@
   </Target>
 
 </Project>
+
 
 
 
