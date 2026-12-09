@@ -1,3 +1,9 @@
+## v1.7.0.5 — 2026-12-09
+- [Nâng cấp Giao diện & Trải nghiệm Đồng bộ Google Drive (Sao lưu & Phục hồi)]:
+    + Hiển thị đúng tên hiển thị và địa chỉ email tài khoản Google đang đăng nhập thay cho nhãn `user`.
+    + Bổ sung danh sách các tệp sao lưu CSDL hiện có trên Google Drive (tên tệp, thời gian cập nhật, dung lượng KB/MB) ngay trong khung trạng thái.
+    + Tự động kiểm tra bản sao lưu trên Google Drive ngay khi đăng nhập thành công và đề xuất tải về khôi phục nếu phát hiện có dữ liệu.
+
 ## v1.7.0.4 — 2026-12-09
 - [Tối ưu Dung lượng Gói Cập nhật & Dọn dẹp File Thừa]:
     + Loại bỏ các file không cần thiết (`libSkiaSharp.pdb`, `Microsoft.Web.WebView2.*.xml`, thư mục `x86\`) khỏi gói đóng gói trên GitHub Releases, giảm ~87 MB dung lượng tải.

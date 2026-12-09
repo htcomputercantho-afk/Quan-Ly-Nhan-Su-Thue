@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -264,9 +266,77 @@ namespace TaxPersonnelManagement.Views
             UpdateDriveStatusUI(loaded);
             if (loaded)
             {
-                var cloudTime = await _driveService.GetCloudModifiedTimeAsync();
-                if (cloudTime.HasValue)
-                    txtLastSync.Text = $"Drive: {cloudTime.Value:dd/MM/yyyy HH:mm}";
+                await RefreshDriveBackupsUIAsync(promptRestoreIfFound: false);
+            }
+        }
+
+        private sealed class DriveBackupDisplayItem
+        {
+            public string Name { get; set; } = string.Empty;
+            public string MetaText { get; set; } = string.Empty;
+        }
+
+        private static string FormatByteSize(long? bytes)
+        {
+            if (!bytes.HasValue || bytes.Value <= 0) return "0 KB";
+            double kb = bytes.Value / 1024.0;
+            return kb >= 1024 ? $"{kb / 1024.0:F2} MB" : $"{kb:F0} KB";
+        }
+
+        private async Task RefreshDriveBackupsUIAsync(bool promptRestoreIfFound)
+        {
+            if (!_driveService.IsConnected)
+            {
+                pnlDriveBackups.Visibility = Visibility.Collapsed;
+                icDriveBackups.ItemsSource = null;
+                return;
+            }
+
+            try
+            {
+                var backups = await _driveService.ListCloudBackupsAsync();
+                pnlDriveBackups.Visibility = Visibility.Visible;
+
+                if (backups.Count == 0)
+                {
+                    icDriveBackups.ItemsSource = null;
+                    txtNoDriveBackups.Visibility = Visibility.Visible;
+                    txtLastSync.Text = "Drive: Chưa có bản sao lưu";
+                    return;
+                }
+
+                txtNoDriveBackups.Visibility = Visibility.Collapsed;
+                var latest = backups[0];
+                if (latest.ModifiedTime.HasValue)
+                    txtLastSync.Text = $"Drive: {latest.ModifiedTime.Value:dd/MM/yyyy HH:mm}";
+
+                icDriveBackups.ItemsSource = backups.Select(b => new DriveBackupDisplayItem
+                {
+                    Name = b.Name,
+                    MetaText = $"{(b.ModifiedTime.HasValue ? b.ModifiedTime.Value.ToString("dd/MM/yyyy HH:mm") : "--")}  •  {FormatByteSize(b.Size)}"
+                }).ToList();
+
+                if (promptRestoreIfFound)
+                {
+                    string timeStr = latest.ModifiedTime.HasValue ? latest.ModifiedTime.Value.ToString("dd/MM/yyyy HH:mm") : "--";
+                    string sizeStr = FormatByteSize(latest.Size);
+                    var confirm = new ConfirmDialog(
+                        $"Đăng nhập Google Drive thành công!\n\n" +
+                        $"Hệ thống phát hiện bản sao lưu CSDL trên tài khoản này:\n" +
+                        $"• Tệp: {latest.Name}\n" +
+                        $"• Dung lượng: {sizeStr}\n" +
+                        $"• Cập nhật lúc: {timeStr}\n\n" +
+                        $"Bạn có muốn tải về và khôi phục dữ liệu từ bản sao lưu này ngay bây giờ không?");
+                    if (Window.GetWindow(this) is Window ownerWin) confirm.Owner = ownerWin;
+                    if (confirm.ShowDialog() == true)
+                    {
+                        await RunDriveSyncAsync(isUpload: false);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                App.DebugLog($"RefreshDriveBackupsUIAsync warning: {ex.Message}");
             }
         }
 
@@ -276,7 +346,7 @@ namespace TaxPersonnelManagement.Views
             {
                 ellipseStatus.Fill     = new SolidColorBrush(Color.FromRgb(46, 125, 50));
                 txtDriveStatus.Text    = "Đã kết nối";
-                txtDriveEmail.Text     = _driveService.GetConnectedEmail() ?? "";
+                txtDriveEmail.Text     = _driveService.GetConnectedUserDisplay();
                 txtDriveConnect.Text   = "Ngắt kết nối";
                 iconDriveConnect.Kind  = MaterialDesignThemes.Wpf.PackIconKind.LinkVariantOff;
                 btnDriveConnect.Background = new SolidColorBrush(Color.FromRgb(198, 40, 40));
@@ -290,6 +360,8 @@ namespace TaxPersonnelManagement.Views
                 txtDriveStatus.Text    = "Chưa kết nối";
                 txtDriveEmail.Text     = "";
                 txtLastSync.Text       = "";
+                pnlDriveBackups.Visibility = Visibility.Collapsed;
+                icDriveBackups.ItemsSource = null;
                 txtDriveConnect.Text   = "Kết nối Google Drive";
                 iconDriveConnect.Kind  = MaterialDesignThemes.Wpf.PackIconKind.LinkVariant;
                 btnDriveConnect.Background = new SolidColorBrush(Color.FromRgb(21, 101, 192));
@@ -324,9 +396,7 @@ namespace TaxPersonnelManagement.Views
                 txtDriveConnect.Text = "Đang mở trình duyệt...";
                 await _driveService.ConnectAsync();
                 UpdateDriveStatusUI(true);
-                var cloudTime = await _driveService.GetCloudModifiedTimeAsync();
-                if (cloudTime.HasValue)
-                    txtLastSync.Text = $"Drive: {cloudTime.Value:dd/MM/yyyy HH:mm}";
+                await RefreshDriveBackupsUIAsync(promptRestoreIfFound: true);
             }
             catch (Exception ex)
             {
@@ -407,6 +477,7 @@ namespace TaxPersonnelManagement.Views
                     var pushRes = await _driveService.PushDetailedAsync();
                     if (pushRes.IsSuccess)
                     {
+                        await RefreshDriveBackupsUIAsync(promptRestoreIfFound: false);
                         var cloudTime = await _driveService.GetCloudModifiedTimeAsync();
                         if (cloudTime.HasValue)
                             txtLastSync.Text = $"Đồng bộ lúc: {cloudTime.Value:dd/MM/yyyy HH:mm}";

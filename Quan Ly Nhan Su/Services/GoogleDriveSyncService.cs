@@ -201,6 +201,8 @@ namespace TaxPersonnelManagement.Services
         private UserCredential? _credential;
         private DriveService?   _driveService;
         private string?         _cachedFolderId;
+        private string?         _connectedDisplayName;
+        private string?         _connectedEmail;
 
         /// <summary>
         /// Thời điểm sửa đổi của file Drive ghi nhận lúc mở app (dùng để phát hiện xung đột khi đóng app).
@@ -250,6 +252,7 @@ namespace TaxPersonnelManagement.Services
                 }
 
                 _driveService = BuildDriveService();
+                await FetchConnectedUserInfoAsync(cancellationToken).ConfigureAwait(false);
                 return true;
             }
             catch (OperationCanceledException)
@@ -287,6 +290,7 @@ namespace TaxPersonnelManagement.Services
 
             _driveService = BuildDriveService();
             _cachedFolderId = null;
+            await FetchConnectedUserInfoAsync().ConfigureAwait(false);
         }
 
         /// <summary>
@@ -305,9 +309,11 @@ namespace TaxPersonnelManagement.Services
             catch { /* bỏ qua lỗi khi xóa */ }
             finally
             {
-                _credential     = null;
-                _driveService   = null;
-                _cachedFolderId = null;
+                _credential           = null;
+                _driveService         = null;
+                _cachedFolderId       = null;
+                _connectedDisplayName = null;
+                _connectedEmail       = null;
             }
         }
 
@@ -3042,13 +3048,107 @@ namespace TaxPersonnelManagement.Services
             return fileId != null;
         }
 
+        public async Task<List<CloudFileInfo>> ListCloudBackupsAsync(CancellationToken cancellationToken = default)
+        {
+            var results = new List<CloudFileInfo>();
+            if (_driveService == null) return results;
+
+            try
+            {
+                string? folderId = await GetOrCreateBackupFolderIdAsync(cancellationToken).ConfigureAwait(false);
+                var seenIds = new HashSet<string>(StringComparer.Ordinal);
+
+                if (folderId != null)
+                {
+                    var req = _driveService.Files.List();
+                    req.Spaces = "drive";
+                    req.Q = $"'{folderId}' in parents and (name = '{DRIVE_FILE_NAME}' or name contains '.db') and trashed = false";
+                    req.Fields = "files(id,name,modifiedTime,md5Checksum,size,headRevisionId)";
+                    req.OrderBy = "modifiedTime desc";
+                    req.PageSize = 20;
+                    var res = await req.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                    if (res.Files != null)
+                    {
+                        foreach (var f in res.Files)
+                        {
+                            var info = ToCloudFileInfo(f);
+                            if (info != null && seenIds.Add(f.Id))
+                                results.Add(info);
+                        }
+                    }
+                }
+
+                var rootReq = _driveService.Files.List();
+                rootReq.Spaces = "drive";
+                rootReq.Q = $"name = '{DRIVE_FILE_NAME}' and trashed = false";
+                rootReq.Fields = "files(id,name,modifiedTime,md5Checksum,size,headRevisionId)";
+                rootReq.OrderBy = "modifiedTime desc";
+                rootReq.PageSize = 10;
+                var rootRes = await rootReq.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                if (rootRes.Files != null)
+                {
+                    foreach (var f in rootRes.Files)
+                    {
+                        var info = ToCloudFileInfo(f);
+                        if (info != null && seenIds.Add(f.Id))
+                            results.Add(info);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                App.DebugLog($"ListCloudBackupsAsync warning: {ex.Message}");
+            }
+
+            return results
+                .OrderByDescending(f => f.ModifiedTime ?? DateTime.MinValue)
+                .ToList();
+        }
+
+        private async Task FetchConnectedUserInfoAsync(CancellationToken cancellationToken = default)
+        {
+            if (_driveService == null) return;
+            try
+            {
+                var aboutReq = _driveService.About.Get();
+                aboutReq.Fields = "user(displayName,emailAddress)";
+                var about = await aboutReq.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                _connectedDisplayName = about?.User?.DisplayName;
+                _connectedEmail = about?.User?.EmailAddress;
+            }
+            catch (Exception ex)
+            {
+                App.DebugLog($"FetchConnectedUserInfoAsync warning: {ex.Message}");
+            }
+        }
+
         /// <summary>
         /// Trả về email của tài khoản Google đang kết nối.
         /// </summary>
         public string? GetConnectedEmail()
         {
-            // UserId trong Google OAuth là email khi dùng với Google auth
-            return _credential?.UserId;
+            if (!string.IsNullOrWhiteSpace(_connectedEmail))
+                return _connectedEmail;
+            string? uid = _credential?.UserId;
+            return string.Equals(uid, "user", StringComparison.OrdinalIgnoreCase) ? null : uid;
+        }
+
+        /// <summary>
+        /// Trả về tên hiển thị / email của tài khoản Google đang kết nối.
+        /// </summary>
+        public string GetConnectedUserDisplay()
+        {
+            if (!string.IsNullOrWhiteSpace(_connectedDisplayName) && !string.IsNullOrWhiteSpace(_connectedEmail))
+                return $"{_connectedDisplayName} ({_connectedEmail})";
+            if (!string.IsNullOrWhiteSpace(_connectedEmail))
+                return _connectedEmail!;
+            if (!string.IsNullOrWhiteSpace(_connectedDisplayName))
+                return _connectedDisplayName!;
+            return "Đã đăng nhập tài khoản Google";
         }
 
         /// <summary>

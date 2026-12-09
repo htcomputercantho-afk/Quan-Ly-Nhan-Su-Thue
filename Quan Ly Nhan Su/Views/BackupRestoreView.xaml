@@ -232,8 +232,32 @@
                                         <Ellipse x:Name="ellipseStatus" Width="12" Height="12" Fill="#9E9E9E" VerticalAlignment="Center" Margin="0 0 8 0"/>
                                         <TextBlock x:Name="txtDriveStatus" Text="Chưa kết nối" FontWeight="SemiBold" FontSize="14" Foreground="#546E7A" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                    <TextBlock x:Name="txtDriveEmail" Text="" FontSize="13" Foreground="#78909C" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock x:Name="txtLastSync" Text="" FontSize="12" Foreground="#9E9E9E" Margin="0 4 0 0"/>
+                                    <TextBlock x:Name="txtDriveEmail" Text="" FontSize="13" FontWeight="SemiBold" Foreground="#1E293B" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="txtLastSync" Text="" FontSize="12" Foreground="#64748B" Margin="0 4 0 0"/>
+
+                                    <!-- Danh sách file backup trên Google Drive -->
+                                    <StackPanel x:Name="pnlDriveBackups" Margin="0 10 0 0" Visibility="Collapsed">
+                                        <Border Height="1" Background="#C8E6C9" Margin="0 0 0 8"/>
+                                        <TextBlock Text="Bản sao lưu trên Google Drive:" FontSize="12" FontWeight="Bold" Foreground="#1B5E20" Margin="0 0 0 4"/>
+                                        <TextBlock x:Name="txtNoDriveBackups" Text="Chưa phát hiện bản sao lưu nào trên tài khoản này."
+                                                   FontSize="12" FontStyle="Italic" Foreground="#64748B" Visibility="Collapsed"/>
+                                        <ItemsControl x:Name="icDriveBackups" MaxHeight="140">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="White" BorderBrush="#C8E6C9" BorderThickness="1" CornerRadius="6" Padding="10 6" Margin="0 3 0 0">
+                                                        <DockPanel LastChildFill="True">
+                                                            <materialDesign:PackIcon DockPanel.Dock="Left" Kind="DatabaseOutline" Width="16" Height="16"
+                                                                                     Foreground="#2E7D32" VerticalAlignment="Center" Margin="0 0 8 0"/>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding MetaText}" FontSize="11.5" Foreground="#64748B"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
 
