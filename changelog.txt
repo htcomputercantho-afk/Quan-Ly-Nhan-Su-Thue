@@ -1,3 +1,8 @@
+## v1.7.0.4 — 2026-12-09
+- [Tối ưu Dung lượng Gói Cập nhật & Dọn dẹp File Thừa]:
+    + Loại bỏ các file không cần thiết (`libSkiaSharp.pdb`, `Microsoft.Web.WebView2.*.xml`, thư mục `x86\`) khỏi gói đóng gói trên GitHub Releases, giảm ~87 MB dung lượng tải.
+    + Tự động dọn dẹp các file thừa cũ nêu trên ngay khi khởi động ứng dụng sau khi khách hàng cập nhật lên phiên bản mới.
+
 ## v1.7.0.3 — 2026-12-09
 - [Thiết kế lại Popup Thông báo Cập nhật (UpdateNotificationWindow)]:
     + Nâng cấp giao diện popup hiện đại, rộng rãi (`680×620`) với header gradient xanh, thẻ so sánh phiên bản `Hiện tại → Mới nhất` và nút kéo thả / đóng nhanh.

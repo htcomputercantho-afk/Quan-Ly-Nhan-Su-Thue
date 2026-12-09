@@ -187,6 +187,34 @@ namespace TaxPersonnelManagement
 
 
 
+        private static void CleanupObsoleteBuildArtifacts()
+        {
+            try
+            {
+                string baseDir = AppContext.BaseDirectory;
+                foreach (var fileName in new[]
+                {
+                    "libSkiaSharp.pdb",
+                    "Microsoft.Web.WebView2.Core.xml",
+                    "Microsoft.Web.WebView2.WinForms.xml",
+                    "Microsoft.Web.WebView2.Wpf.xml"
+                })
+                {
+                    string fullPath = Path.Combine(baseDir, fileName);
+                    if (File.Exists(fullPath))
+                        File.Delete(fullPath);
+                }
+
+                string x86Dir = Path.Combine(baseDir, "x86");
+                if (Directory.Exists(x86Dir))
+                    Directory.Delete(x86Dir, recursive: true);
+            }
+            catch (Exception ex)
+            {
+                DebugLog($"CleanupObsoleteBuildArtifacts skipped: {ex.Message}");
+            }
+        }
+
         private async void Application_Startup(object sender, StartupEventArgs e)
         {
             if (e.Args.Length >= 1 && e.Args[0] == "--preview-update")
@@ -213,6 +241,7 @@ namespace TaxPersonnelManagement
             // BẮT BUỘC: Ngăn WPF implicit shutdown khi cửa sổ chính/đăng nhập đóng trước khi Coordinator hoàn tất
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             this.SessionEnding += Application_SessionEnding;
+            CleanupObsoleteBuildArtifacts();
 
             // Theo dõi tác vụ nạp token Google Drive khi mở app (có thể hủy an toàn khi Shutdown)
             var tokenCts = new CancellationTokenSource();
