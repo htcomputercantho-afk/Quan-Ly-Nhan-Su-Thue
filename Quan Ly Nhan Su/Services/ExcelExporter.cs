@@ -48,6 +48,7 @@ namespace TaxPersonnelManagement.Services
 
             using (var workbook = new XLWorkbook())
             {
+                workbook.Style.Font.FontName = "Times New Roman";
                 var worksheet = workbook.Worksheets.Add("DanhSachNhanSu");
 
                 // Tiêu đề các cột (42 cột chuẩn)

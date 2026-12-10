@@ -4448,8 +4448,25 @@ namespace TaxPersonnelManagement.Views
 
 
             var start = dpLeaveStartDate.SelectedDate.Value;
-
             DateTime? end = dpLeaveEndDate.SelectedDate;
+
+            if (!Helpers.DatePickerHelper.IsReasonableYear(start))
+            {
+                new WarningWindow(
+                    $"Năm bắt đầu ({start.Year:0000}) có vẻ bị nhập nhầm.\nVui lòng kiểm tra và nhập lại đúng năm (ví dụ: {DateTime.Now.Year})!",
+                    "Cảnh báo nhập nhầm năm").ShowDialog();
+                dpLeaveStartDate.Focus();
+                return;
+            }
+
+            if (end.HasValue && !Helpers.DatePickerHelper.IsReasonableYear(end.Value))
+            {
+                new WarningWindow(
+                    $"Năm kết thúc ({end.Value.Year:0000}) có vẻ bị nhập nhầm.\nVui lòng kiểm tra và nhập lại đúng năm (ví dụ: {DateTime.Now.Year})!",
+                    "Cảnh báo nhập nhầm năm").ShowDialog();
+                dpLeaveEndDate.Focus();
+                return;
+            }
 
 
 

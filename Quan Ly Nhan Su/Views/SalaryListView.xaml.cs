@@ -390,6 +390,7 @@ namespace TaxPersonnelManagement.Views
                 {
                     using (var workbook = new XLWorkbook())
                     {
+                        workbook.Style.Font.FontName = "Times New Roman";
                         var worksheet = workbook.Worksheets.Add("Danh sách lương");
 
                         // 1. Tiêu đề file Excel - thay đổi theo bộ lọc năm/kỳ

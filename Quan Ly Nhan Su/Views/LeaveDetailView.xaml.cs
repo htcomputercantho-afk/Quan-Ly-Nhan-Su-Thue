@@ -1803,6 +1803,8 @@ namespace TaxPersonnelManagement.Views
 
                     {
 
+                        workbook.Style.Font.FontName = "Times New Roman";
+
                         var worksheet = workbook.Worksheets.Add("Tổng hợp ngày nghỉ");
 
 
@@ -2058,6 +2060,8 @@ namespace TaxPersonnelManagement.Views
                     using (var workbook = new XLWorkbook())
 
                     {
+
+                        workbook.Style.Font.FontName = "Times New Roman";
 
                         var worksheet = workbook.Worksheets.Add("Chi tiết phép năm");
 
@@ -2369,6 +2373,8 @@ namespace TaxPersonnelManagement.Views
 
                     {
 
+                        workbook.Style.Font.FontName = "Times New Roman";
+
                         var worksheet = workbook.Worksheets.Add("Chi tiết nghỉ ốm");
 
 
@@ -2601,6 +2607,8 @@ namespace TaxPersonnelManagement.Views
 
                     {
 
+                        workbook.Style.Font.FontName = "Times New Roman";
+
                         var worksheet = workbook.Worksheets.Add("Chi tiết dưỡng sức");
 
 
@@ -2832,6 +2840,8 @@ namespace TaxPersonnelManagement.Views
                     using (var workbook = new XLWorkbook())
 
                     {
+
+                        workbook.Style.Font.FontName = "Times New Roman";
 
                         var worksheet = workbook.Worksheets.Add("Chi tiết không lương");
 

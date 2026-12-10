@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using TaxPersonnelManagement.Views;
 
 namespace TaxPersonnelManagement.Helpers
 {
@@ -155,10 +156,127 @@ namespace TaxPersonnelManagement.Helpers
             }
         }
 
+        private static readonly DependencyProperty LastValidDateProperty =
+            DependencyProperty.RegisterAttached(
+                "LastValidDate",
+                typeof(DateTime?),
+                typeof(DatePickerHelper),
+                new PropertyMetadata(null));
+
+        private static DateTime? GetLastValidDate(DependencyObject obj) => (DateTime?)obj.GetValue(LastValidDateProperty);
+        private static void SetLastValidDate(DependencyObject obj, DateTime? value) => obj.SetValue(LastValidDateProperty, value);
+
+        private static bool _isRestoringDate = false;
+        private static WarningWindow? _activeYearWarningWindow = null;
+
+        public static bool IsReasonableYear(DateTime dt) => dt.Year >= 1900 && dt.Year <= 2100;
+
+        private static void WarnInvalidYearAndReset(DatePicker dp, int invalidYear)
+        {
+            if (_isRestoringDate) return;
+            _isRestoringDate = true;
+            try
+            {
+                DateTime? fallbackDate = GetLastValidDate(dp);
+                string restoredText = fallbackDate.HasValue ? FormatDateForDisplay(fallbackDate.Value) : "";
+
+                dp.SelectedDate = fallbackDate;
+                var textBox = FindVisualChildren<DatePickerTextBox>(dp).FirstOrDefault();
+                if (textBox != null)
+                {
+                    textBox.Text = restoredText;
+                }
+
+                // Re-apply after WPF's internal DatePicker text sync completes
+                dp.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+                {
+                    _isRestoringDate = true;
+                    try
+                    {
+                        if (dp.SelectedDate != fallbackDate)
+                        {
+                            dp.SelectedDate = fallbackDate;
+                        }
+                        var tb = FindVisualChildren<DatePickerTextBox>(dp).FirstOrDefault();
+                        if (tb != null)
+                        {
+                            tb.Text = restoredText;
+                        }
+                    }
+                    finally
+                    {
+                        _isRestoringDate = false;
+                    }
+                }));
+
+                if (_activeYearWarningWindow != null)
+                {
+                    try { _activeYearWarningWindow.Close(); } catch { }
+                    _activeYearWarningWindow = null;
+                }
+
+                var warning = new WarningWindow(
+                    $"Năm \"{invalidYear:0000}\" có vẻ bị nhập nhầm (hợp lệ từ 1900 đến 2100).\nĐã khôi phục lại ngày trước đó. Vui lòng kiểm tra nếu cần nhập lại (ví dụ: {DateTime.Now.Year})!",
+                    "Cảnh báo nhập nhầm năm");
+
+                var owner = Window.GetWindow(dp);
+                if (owner != null)
+                {
+                    warning.Owner = owner;
+                }
+
+                warning.Deactivated += (s, _) =>
+                {
+                    if (s is Window w)
+                    {
+                        try { w.Close(); } catch { }
+                    }
+                };
+                warning.Closed += (s, _) =>
+                {
+                    if (ReferenceEquals(_activeYearWarningWindow, s))
+                    {
+                        _activeYearWarningWindow = null;
+                    }
+                };
+
+                _activeYearWarningWindow = warning;
+                warning.Show();
+            }
+            finally
+            {
+                _isRestoringDate = false;
+            }
+        }
+
         private static void DatePicker_SelectedDateChanged(object? sender, SelectionChangedEventArgs e)
         {
             if (sender is DatePicker dp)
             {
+                if (_isRestoringDate)
+                {
+                    FormatDatePickerText(dp);
+                    return;
+                }
+
+                if (dp.SelectedDate.HasValue)
+                {
+                    if (IsReasonableYear(dp.SelectedDate.Value))
+                    {
+                        SetLastValidDate(dp, dp.SelectedDate.Value);
+                    }
+                    else if (dp.IsKeyboardFocusWithin)
+                    {
+                        int invalidYear = dp.SelectedDate.Value.Year;
+                        WarnInvalidYearAndReset(dp, invalidYear);
+                        return;
+                    }
+                }
+                else if (!dp.IsKeyboardFocusWithin)
+                {
+                    SetLastValidDate(dp, null);
+                }
+
                 FormatDatePickerText(dp);
             }
         }
@@ -167,6 +285,10 @@ namespace TaxPersonnelManagement.Helpers
         {
             if (sender is DatePicker dp)
             {
+                if (dp.SelectedDate.HasValue && IsReasonableYear(dp.SelectedDate.Value))
+                {
+                    SetLastValidDate(dp, dp.SelectedDate.Value);
+                }
                 FormatDatePickerText(dp);
             }
         }
@@ -236,8 +358,14 @@ namespace TaxPersonnelManagement.Helpers
 
                 if (TryParseSmartDate(input, out DateTime dt))
                 {
-                    dp.SelectedDate = dt;
                     e.ThrowException = false;
+                    if (!IsReasonableYear(dt))
+                    {
+                        WarnInvalidYearAndReset(dp, dt.Year);
+                        return;
+                    }
+
+                    dp.SelectedDate = dt;
 
                     // Force update the text box to the formatted date
                     dp.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() =>
@@ -268,12 +396,20 @@ namespace TaxPersonnelManagement.Helpers
         {
             if (sender is DatePicker dp)
             {
+                if (dp.IsKeyboardFocusWithin) return;
+
                 var textBox = FindVisualChildren<DatePickerTextBox>(dp).FirstOrDefault();
                 if (textBox != null && !string.IsNullOrWhiteSpace(textBox.Text))
                 {
                     string text = textBox.Text.Trim();
                     if (TryParseSmartDate(text, out DateTime dt))
                     {
+                        if (!IsReasonableYear(dt))
+                        {
+                            WarnInvalidYearAndReset(dp, dt.Year);
+                            return;
+                        }
+
                         if (dp.SelectedDate != dt)
                         {
                             dp.SelectedDate = dt;

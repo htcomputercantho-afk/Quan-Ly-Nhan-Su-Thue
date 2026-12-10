@@ -164,6 +164,7 @@ namespace TaxPersonnelManagement.Views
                 {
                     using (var workbook = new XLWorkbook())
                     {
+                        workbook.Style.Font.FontName = "Times New Roman";
                         var worksheet = workbook.Worksheets.Add("Thi đua khen thưởng");
 
                         // 1. Tiêu đề

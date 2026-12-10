@@ -1,3 +1,10 @@
+## v1.7.0.6 — 2026-12-10
+- [Cảnh báo Nhập nhầm Năm & Tối ưu Trải nghiệm Nhập Ngày]:
+    + Bổ sung kiểm tra năm hợp lệ (`1900`–`2100`) trên các ô nhập ngày (`DatePickerHelper`) và khi lưu đợt nghỉ phép để phát hiện sớm lỗi gõ nhầm năm (ví dụ `0206` thay vì `2026`).
+    + Tự động khôi phục lại ngày/năm hợp lệ trước khi sửa nếu phát hiện năm nhập nhầm; popup cảnh báo tự động đóng khi bấm ra ngoài và không khóa thao tác nhập liệu.
+- [Chuẩn hóa Font Chữ Xuất Excel]:
+    + Thiết lập font chữ mặc định `Times New Roman` cho toàn bộ các tệp Excel xuất ra từ ứng dụng (Danh sách nhân sự, Quy hoạch, Nghỉ phép, Luân chuyển/Điều động, Lương, Thu nhập năm, Đánh giá xếp loại, Thi đua khen thưởng, Đào tạo, Thống kê, Thời gian giữ vị trí).
+
 ## v1.7.0.5 — 2026-12-09
 - [Nâng cấp Giao diện & Trải nghiệm Đồng bộ Google Drive (Sao lưu & Phục hồi)]:
     + Hiển thị đúng tên hiển thị và địa chỉ email tài khoản Google đang đăng nhập thay cho nhãn `user`.

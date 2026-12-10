@@ -789,6 +789,7 @@ namespace TaxPersonnelManagement.Views
             var pendingAll = inPlanItems.Concat(outPlanItems).Where(x => !x.IsCompleted).ToList();
 
             using var workbook = new XLWorkbook();
+            workbook.Style.Font.FontName = "Times New Roman";
 
             // SHEET 1: Báo Cáo Tổng Hợp & Thống Kê
             CreateSummaryReportSheet(workbook, inPlanItems, outPlanItems);

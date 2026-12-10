@@ -217,6 +217,7 @@ namespace TaxPersonnelManagement.Views
                 {
                     using (var workbook = new XLWorkbook())
                     {
+                        workbook.Style.Font.FontName = "Times New Roman";
                         var worksheet = workbook.Worksheets.Add("Lớp Đào Tạo - Hội Nghị");
 
                         // Title

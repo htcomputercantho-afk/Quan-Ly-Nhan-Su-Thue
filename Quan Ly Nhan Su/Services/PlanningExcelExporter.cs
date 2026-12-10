@@ -15,6 +15,7 @@ namespace TaxPersonnelManagement.Services
 
             using (var workbook = new XLWorkbook())
             {
+                workbook.Style.Font.FontName = "Times New Roman";
                 // Group 1: Chuyển tiếp (Status != "Bổ sung quy hoạch")
                 var transferRecords = records.Where(r => r.Status != "Bổ sung quy hoạch").ToList();
                 var sheetTransfer = workbook.Worksheets.Add("RS Chuyển tiếp");

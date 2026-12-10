@@ -907,6 +907,7 @@ namespace TaxPersonnelManagement.Views
 
                     using (var workbook = new XLWorkbook())
                     {
+                        workbook.Style.Font.FontName = "Times New Roman";
                         // --- Sheet 1: Thống kê tổng hợp ---
                         var wsSummary = workbook.Worksheets.Add("Thống kê chung");
 
