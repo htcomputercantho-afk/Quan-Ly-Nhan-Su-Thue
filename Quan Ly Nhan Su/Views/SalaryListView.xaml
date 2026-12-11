@@ -96,8 +96,20 @@
                         </ComboBox>
                 </StackPanel>
 
-                <!-- Export Button -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
+                <!-- Action & Export Buttons -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <Button x:Name="btnBatchDecision" Height="40" Padding="18 0" Margin="0 0 12 0"
+                            Style="{DynamicResource MaterialDesignRaisedButton}"
+                            materialDesign:ButtonAssist.CornerRadius="20"
+                            Background="#0284C7" BorderBrush="#0284C7" Foreground="White"
+                            ToolTip="Nhập số quyết định nâng lương hàng loạt (Thường xuyên / Trước hạn)"
+                            Click="btnBatchDecision_Click" Cursor="Hand">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="FileDocumentEditOutline" VerticalAlignment="Center" Margin="0 0 8 0" Width="18" Height="18"/>
+                            <TextBlock Text="Nhập QĐ nâng lương" VerticalAlignment="Center" FontWeight="Bold" FontSize="13"/>
+                        </StackPanel>
+                    </Button>
+
                     <Button x:Name="btnExport" Height="40" Padding="18 0"
                             Style="{DynamicResource MaterialDesignRaisedButton}"
                             materialDesign:ButtonAssist.CornerRadius="20"
@@ -129,6 +141,10 @@
                       MinRowHeight="56" VerticalContentAlignment="Center"
                       SelectionMode="Single"
                       FrozenColumnCount="2"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel"
+                      ScrollViewer.CanContentScroll="False"
                       ScrollViewer.HorizontalScrollBarVisibility="Auto">
                 <DataGrid.Resources>
                     <converters:Base64ToImageConverter x:Key="Base64ToImageConverter"/>
@@ -351,6 +367,27 @@
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding ExpectedSalaryIncreaseDate}" Value="{x:Null}">
                                         <Setter TargetName="brdExpectedDate" Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="SỐ QĐ&#x0a;ĐÃ NÂNG BẬC" Width="145" HeaderStyle="{StaticResource WrappedHeaderStyle}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border x:Name="brdDecisionNo" Background="#E8F5E9" BorderBrush="#A5D6A7" BorderThickness="1"
+                                        CornerRadius="8" Padding="10,4" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4"
+                                        ToolTip="{Binding LatestSalaryDecisionTooltip}">
+                                    <TextBlock Text="{Binding LatestSalaryDecisionNumber}" FontWeight="SemiBold" FontSize="12.5"
+                                               Foreground="#1B5E20" TextWrapping="Wrap" TextAlignment="Center"/>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding LatestSalaryDecisionNumber}" Value="">
+                                        <Setter TargetName="brdDecisionNo" Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding LatestSalaryDecisionNumber}" Value="{x:Null}">
+                                        <Setter TargetName="brdDecisionNo" Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>

@@ -1017,6 +1017,8 @@ namespace TaxPersonnelManagement
 
                     try { context.Database.ExecuteSqlRaw("ALTER TABLE SalaryRecords ADD COLUMN ExceedFramePercent REAL DEFAULT 0"); } catch { }
 
+                    try { context.Database.ExecuteSqlRaw("ALTER TABLE SalaryRecords ADD COLUMN RaiseType TEXT"); } catch { }
+
                     // Dọn dẹp các cột cũ không còn sử dụng
 
 
@@ -3034,16 +3036,26 @@ namespace TaxPersonnelManagement
                 }
                 else
                 {
-                    // Chờ DB quiescence qua Exclusive Barrier (không bao giờ bỏ qua khi timeout!)
-                    TimeSpan attemptTimeout = hooks?.DbBarrierAttemptTimeout ?? TimeSpan.FromSeconds(15);
+                    // Chờ DB quiescence qua Exclusive Barrier (có giới hạn số lần thử để tránh treo vô hạn khi tắt app)
+                    TimeSpan attemptTimeout = hooks?.DbBarrierAttemptTimeout ?? TimeSpan.FromSeconds(5);
                     var barrierExecutor = hooks?.DbBarrierExecutor ?? DbSyncCoordinator.TryAcquireExclusiveBarrierAsync;
                     DbQuiesceResult? barrier = null;
+                    int maxAttempts = hooks?.DbBarrierExecutor != null ? 10 : 3;
 
-                    while (!DbSyncCoordinator.IsFailClosed)
+                    for (int attempt = 0; attempt < maxAttempts && !DbSyncCoordinator.IsFailClosed; attempt++)
                     {
                         barrier = await barrierExecutor(attemptTimeout, CancellationToken.None).ConfigureAwait(false);
                         if (barrier.Status == DbQuiesceStatus.Quiesced || barrier.Status == DbQuiesceStatus.FailClosed)
                             break;
+
+                        // Giải phóng finalizer / SQLite pool nếu còn lease chưa kịp đóng
+                        try
+                        {
+                            GC.Collect();
+                            GC.WaitForPendingFinalizers();
+                            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                        }
+                        catch { }
 
                         await Task.Delay(50).ConfigureAwait(false);
                     }
@@ -3105,7 +3117,7 @@ namespace TaxPersonnelManagement
                                 {
                                     try
                                     {
-                                        using var connCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                                        using var connCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
                                         isConnected = hooks?.EnsureDriveConnected != null
                                             ? await hooks.EnsureDriveConnected(connCts.Token).ConfigureAwait(false)
                                             : await DriveSync.TryLoadSavedTokenAsync(connCts.Token).ConfigureAwait(false);
@@ -3125,7 +3137,7 @@ namespace TaxPersonnelManagement
                                     finalPushAttempted = true;
                                     try
                                     {
-                                        TimeSpan pushTimeout = hooks?.FinalPushTimeout ?? TimeSpan.FromSeconds(90);
+                                        TimeSpan pushTimeout = hooks?.FinalPushTimeout ?? TimeSpan.FromSeconds(30);
                                         using var pushCts = new CancellationTokenSource(pushTimeout);
 
                                         var pushRes = hooks?.FinalPushExecutor != null
@@ -3491,12 +3503,20 @@ namespace TaxPersonnelManagement
         {
             try
             {
-                DebugLog($"Application OnExit (ExitCode={e.ApplicationExitCode}). No DB/Sync operations executed in OnExit.");
+                DebugLog($"Application OnExit (ExitCode={e.ApplicationExitCode}). Clearing SQLite pools and finalizing process.");
+                try
+                {
+                    Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                }
+                catch { }
             }
             finally
             {
                 base.OnExit(e);
             }
+
+            // Đảm bảo tiến trình thoát hẳn, không bị kẹt ngầm bởi thread thư viện ngoài (WebView2 / HttpClient / OAuth)
+            Environment.Exit(e.ApplicationExitCode);
         }
 
     }

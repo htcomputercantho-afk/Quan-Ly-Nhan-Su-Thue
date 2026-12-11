@@ -8454,6 +8454,73 @@ namespace TaxPersonnelManagement.Views
 
 
 
+        private static bool IsPresentWorkDate(string? rawDate)
+        {
+            if (string.IsNullOrWhiteSpace(rawDate)) return true;
+            string s = rawDate.Trim();
+            return s.Equals("Hiện nay", StringComparison.OrdinalIgnoreCase) ||
+                   s.Equals("Đến nay", StringComparison.OrdinalIgnoreCase) ||
+                   s.Equals("nay", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string? FormatDayBeforeWorkStart(string? nextFromDate)
+        {
+            if (string.IsNullOrWhiteSpace(nextFromDate)) return null;
+            DateTime startDt = ParseWorkDateSortKey(nextFromDate, isEndDate: false);
+            if (startDt == DateTime.MinValue || startDt == DateTime.MaxValue) return null;
+
+            string trimmed = nextFromDate.Trim();
+            if (trimmed.Length == 4 && int.TryParse(trimmed, out _))
+            {
+                return (startDt.Year - 1).ToString();
+            }
+
+            int slashCount = trimmed.Count(c => c == '/' || c == '-');
+            if (slashCount == 1)
+            {
+                return startDt.AddMonths(-1).ToString("MM/yyyy");
+            }
+
+            return startDt.AddDays(-1).ToString("dd/MM/yyyy");
+        }
+
+        private void ReconcileWorkHistoriesAfterSave(WorkHistoryRecord savedItem)
+        {
+            DateTime newStart = ParseWorkDateSortKey(savedItem.FromDate, isEndDate: false);
+            if (newStart == DateTime.MinValue || newStart == DateTime.MaxValue) return;
+
+            var ordered = _workHistories
+                .Where(w => w != savedItem)
+                .Select(w => new { Record = w, Start = ParseWorkDateSortKey(w.FromDate, isEndDate: false) })
+                .Where(x => x.Start != DateTime.MinValue && x.Start != DateTime.MaxValue)
+                .OrderBy(x => x.Start)
+                .ToList();
+
+            // Nếu giai đoạn trước đó đang là "Hiện nay" thì tự động chốt đến trước ngày bắt đầu của giai đoạn mới 1 ngày
+            var predecessor = ordered.LastOrDefault(x => x.Start < newStart);
+            if (predecessor != null && IsPresentWorkDate(predecessor.Record.ToDate))
+            {
+                string? closedTo = FormatDayBeforeWorkStart(savedItem.FromDate);
+                if (!string.IsNullOrEmpty(closedTo))
+                {
+                    predecessor.Record.ToDate = closedTo;
+                    predecessor.Record.NotifyChanged();
+                }
+            }
+
+            // Nếu chèn một giai đoạn mới (chọn "Hiện nay") vào trước một giai đoạn đã có sau đó, tự động chốt trước ngày mốc kế tiếp
+            var successor = ordered.FirstOrDefault(x => x.Start > newStart);
+            if (successor != null && IsPresentWorkDate(savedItem.ToDate))
+            {
+                string? closedCurrent = FormatDayBeforeWorkStart(successor.Record.FromDate);
+                if (!string.IsNullOrEmpty(closedCurrent))
+                {
+                    savedItem.ToDate = closedCurrent;
+                    savedItem.NotifyChanged();
+                }
+            }
+        }
+
         private void btnAddWorkHistory_Click(object sender, RoutedEventArgs e)
 
         {
@@ -8475,6 +8542,8 @@ namespace TaxPersonnelManagement.Views
                 dlg.WorkHistory.OrderIndex = _workHistories.Count;
 
                 _workHistories.Add(dlg.WorkHistory);
+
+                ReconcileWorkHistoriesAfterSave(dlg.WorkHistory);
 
                 txtDetailedWorkHistory.Text = GenerateDetailedWorkHistoryText(_workHistories);
 
@@ -8507,6 +8576,8 @@ namespace TaxPersonnelManagement.Views
                 if (dlg.ShowDialog() == true)
 
                 {
+
+                    ReconcileWorkHistoriesAfterSave(item);
 
                     txtDetailedWorkHistory.Text = GenerateDetailedWorkHistoryText(_workHistories);
 

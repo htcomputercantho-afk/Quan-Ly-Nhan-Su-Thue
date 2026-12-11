@@ -45,6 +45,7 @@ namespace TaxPersonnelManagement.Views
             bool canExport = PermissionService.HasPermission(PermissionRegistry.Salary_Export);
 
             if (btnExport != null) btnExport.Visibility = canExport ? Visibility.Visible : Visibility.Collapsed;
+            if (btnBatchDecision != null) btnBatchDecision.Visibility = canUpdate ? Visibility.Visible : Visibility.Collapsed;
             if (colSalaryAction != null) colSalaryAction.Visibility = canUpdate ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -167,6 +168,7 @@ namespace TaxPersonnelManagement.Views
                 {
                     var query = context.Personnel
                                        .AsNoTracking()
+                                       .Include(p => p.SalaryRecords)
                                        .Where(p => string.IsNullOrEmpty(p.Status) || p.Status == "Đang công tác")
                                        .AsQueryable();
 
@@ -366,6 +368,23 @@ namespace TaxPersonnelManagement.Views
             return $"DanhSachNangLuong{yearPart}{periodPart}_{DateTime.Now:yyyyMMdd}.xlsx";
         }
 
+        private void btnBatchDecision_Click(object sender, RoutedEventArgs e)
+        {
+            if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Salary_Update, "Nhập số quyết định nâng lương hàng loạt")) return;
+
+            var dialog = new BatchSalaryDecisionDialog();
+            if (Window.GetWindow(this) is Window parent)
+            {
+                dialog.Owner = parent;
+            }
+
+            if (dialog.ShowDialog() == true)
+            {
+                UpdateYearFilterOptions();
+                LoadData();
+            }
+        }
+
         private void btnExport_Click(object sender, RoutedEventArgs e)
         {
             if (!PermissionService.CheckPermissionOrAlert(Window.GetWindow(this), PermissionRegistry.Salary_Export, "Xuất danh sách nâng lương ra Excel")) return;
@@ -418,7 +437,7 @@ namespace TaxPersonnelManagement.Views
                             title = $"DANH SÁCH NHÂN SỰ ĐẾN HẠN NÂNG LƯƠNG - {yearText} ({periodText})".ToUpper();
                         }
 
-                        var titleRange = worksheet.Range("A1:K1");
+                        var titleRange = worksheet.Range("A1:L1");
                         titleRange.Merge();
                         titleRange.Value = title;
                         titleRange.Style.Font.Bold = true;
@@ -429,7 +448,7 @@ namespace TaxPersonnelManagement.Views
                         titleRange.Style.Font.FontColor = XLColor.DarkGreen;
 
                         // 2. Tiêu đề các cột
-                        string[] headers = { "STT", "Họ và tên", "Ngày sinh", "Mã ngạch", "Bậc lương", "Hệ số lương", "% Vượt khung", "Thời điểm tính bậc lương lần sau", "Tháng", "Dự kiến lên lương", "Ghi chú" };
+                        string[] headers = { "STT", "Họ và tên", "Ngày sinh", "Mã ngạch", "Bậc lương", "Hệ số lương", "% Vượt khung", "Thời điểm tính bậc lương lần sau", "Tháng", "Dự kiến lên lương", "Số QĐ đã nâng bậc", "Ghi chú" };
 
                         for (int i = 0; i < headers.Length; i++)
                         {
@@ -470,9 +489,11 @@ namespace TaxPersonnelManagement.Views
                                 nextDateCell.Style.Font.Bold = true;
                             }
 
+                            worksheet.Cell(r, 11).Value = item.LatestSalaryDecisionNumber;
+
                             if (!string.IsNullOrEmpty(item.SalaryIncreaseDelayType) && item.SalaryIncreaseDelayType != "-- Không lùi --")
                             {
-                                var noteCell = worksheet.Cell(r, 11);
+                                var noteCell = worksheet.Cell(r, 12);
                                 noteCell.Value = item.SalaryIncreaseDelayType;
                                 noteCell.Style.Font.Bold = true;
                                 noteCell.Style.Font.FontColor = XLColor.FromHtml("#C62828"); // Prominent Dark Red
@@ -480,11 +501,11 @@ namespace TaxPersonnelManagement.Views
                             }
                             else
                             {
-                                worksheet.Cell(r, 11).Value = "";
+                                worksheet.Cell(r, 12).Value = "";
                             }
 
                             // Borders
-                            for (int col = 1; col <= 11; col++)
+                            for (int col = 1; col <= 12; col++)
                             {
                                 worksheet.Cell(r, col).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
                             }
@@ -517,7 +538,7 @@ namespace TaxPersonnelManagement.Views
                             worksheet.Cell(row, 2).Value = "NÂNG BẬC LƯƠNG THƯỜNG XUYÊN";
                             worksheet.Cell(row, 2).Style.Font.Bold = true;
                             worksheet.Cell(row, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-                            for (int col = 1; col <= 11; col++)
+                            for (int col = 1; col <= 12; col++)
                             {
                                 worksheet.Cell(row, col).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
                             }
@@ -538,7 +559,7 @@ namespace TaxPersonnelManagement.Views
                             worksheet.Cell(row, 2).Value = "NÂNG PHỤ CẤP THÂM NIÊN VƯỢT KHUNG";
                             worksheet.Cell(row, 2).Style.Font.Bold = true;
                             worksheet.Cell(row, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-                            for (int col = 1; col <= 11; col++)
+                            for (int col = 1; col <= 12; col++)
                             {
                                 worksheet.Cell(row, col).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
                             }
@@ -561,7 +582,7 @@ namespace TaxPersonnelManagement.Views
                             worksheet.Column(10).Width = 20;
 
                             // Alignment: Center all data cells by default, except Name (Col 2)
-                            var dataRange = worksheet.Range(4, 1, row - 1, 11);
+                            var dataRange = worksheet.Range(4, 1, row - 1, 12);
                             dataRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
                             // Left align Names and section titles

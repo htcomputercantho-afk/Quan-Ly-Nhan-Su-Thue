@@ -229,7 +229,14 @@ namespace TaxPersonnelManagement.Helpers
                 {
                     if (s is Window w)
                     {
-                        try { w.Close(); } catch { }
+                        w.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+                        {
+                            try
+                            {
+                                if (w.IsLoaded) w.Close();
+                            }
+                            catch { }
+                        }));
                     }
                 };
                 warning.Closed += (s, _) =>

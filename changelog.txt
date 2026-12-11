@@ -1,3 +1,15 @@
+## v1.7.0.7 — 2026-12-11
+- [Phân hệ Theo dõi Nâng lương]:
+    + Bổ sung cột `Số QĐ đã nâng bậc` vào bảng danh sách (trước cột Ghi chú) và đồng bộ cột này khi xuất Excel.
+    + Thêm chức năng **Nhập Số QĐ nâng lương hàng loạt** hỗ trợ 2 loại: `Nâng bậc lương thường xuyên` (lọc theo Năm & 6 tháng đầu năm / 6 tháng cuối năm) và `Nâng lương trước hạn` (chọn công chức & số tháng trước hạn).
+    + Tự động phát hiện và bỏ chọn công chức đã có QĐ nâng lương trước hạn trong năm để tránh cấp trùng QĐ khi nhập hàng loạt; tự động ghi nhận dòng mới (kèm `Số VB/QĐ`, `Ngày ký QĐ`) vào `Diễn biến quá trình lương` và đồng bộ hồ sơ nhân sự.
+    + Đồng bộ giao diện lịch chọn ngày và bật cuộn chuột mượt theo pixel trên bảng Theo dõi nâng lương.
+- [Quá trình công tác]:
+    + Khi thêm/sửa giai đoạn công tác mới, tự động chốt ngày kết thúc của giai đoạn `Hiện nay` liền trước về trước ngày bắt đầu của mốc mới 1 ngày (tránh trùng 2 dòng `Hiện nay`).
+- [Tối ưu Tắt ứng dụng & Sửa lỗi Nhập ngày]:
+    + Giới hạn timeout kiểm tra Google Drive khi đóng (`8s`), tránh lặp vô hạn khi chờ giải phóng CSDL, xóa SQLite connection pool và kết thúc tiến trình dứt điểm khi thoát để không còn tình trạng chậm tắt app hoặc kẹt tiến trình chạy ngầm.
+    + Khắc phục lỗi cửa sổ nền (như trình duyệt) nhảy lên trước khi bấm ra ngoài để tắt popup cảnh báo nhập nhầm năm.
+
 ## v1.7.0.6 — 2026-12-10
 - [Cảnh báo Nhập nhầm Năm & Tối ưu Trải nghiệm Nhập Ngày]:
     + Bổ sung kiểm tra năm hợp lệ (`1900`–`2100`) trên các ô nhập ngày (`DatePickerHelper`) và khi lưu đợt nghỉ phép để phát hiện sớm lỗi gõ nhầm năm (ví dụ `0206` thay vì `2026`).

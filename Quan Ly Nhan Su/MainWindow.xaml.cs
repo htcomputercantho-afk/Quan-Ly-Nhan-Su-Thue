@@ -2478,9 +2478,11 @@ namespace TaxPersonnelManagement
 
             try
             {
+                using var preflightCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+
                 if (!App.DriveSync.IsConnected)
                 {
-                    bool connected = await App.DriveSync.TryLoadSavedTokenAsync();
+                    bool connected = await App.DriveSync.TryLoadSavedTokenAsync(preflightCts.Token);
                     if (!connected)
                     {
                         App.DebugLog("PreflightCloudConflict: TryLoadSavedTokenAsync returned false; skipping push to protect cloud data.");
@@ -2488,7 +2490,7 @@ namespace TaxPersonnelManagement
                     }
                 }
 
-                var lookup = await App.DriveSync.LookupCloudBackupAsync();
+                var lookup = await App.DriveSync.LookupCloudBackupAsync(preflightCts.Token);
                 if (lookup.Status == CloudLookupStatus.RequestFailed)
                 {
                     App.DebugLog($"PreflightCloudConflict: Cloud lookup failed ({lookup.ErrorMessage}); skipping push to preserve Dirty.");
