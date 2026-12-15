@@ -1,3 +1,8 @@
+## v1.7.0.9 — 2026-12-15
+- [Dọn dẹp & Tối ưu Thư mục Ứng dụng]:
+    + Tự động xóa ngay các file sidecar `-wal` và `-shm` do SQLite sinh ra khi kiểm tra/sao chép các tệp tạm đồng bộ (`upload_tmp`, `sync_tmp`, `rollback_tmp`, `restore_tmp`).
+    + Tự động dọn sạch các tệp tạm `*.upload_tmp*`, `*.sync_tmp*`, `*.rollback_tmp*`, `*.restore_tmp*` cũ còn sót lại mỗi khi khởi động ứng dụng (nếu không có giao dịch Pull đang chờ phục hồi).
+
 ## v1.7.0.8 — 2026-12-15
 - [Phân hệ Theo dõi Nâng lương]:
     + Chuyển cột `Số QĐ đã nâng bậc` lên ngay sau cột `Thời điểm tính bậc lương lần sau` (cả trên màn hình và khi xuất Excel) để tránh nhầm với kỳ dự kiến lên lương tiếp theo.

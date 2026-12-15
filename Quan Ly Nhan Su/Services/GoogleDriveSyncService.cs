@@ -455,12 +455,26 @@ namespace TaxPersonnelManagement.Services
                 if (!string.Equals(magic, "SQLite format 3\0", StringComparison.Ordinal))
                     return false;
 
-                using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={filePath};Mode=ReadOnly;Pooling=False");
-                conn.Open();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = "PRAGMA quick_check;";
-                var res = cmd.ExecuteScalar()?.ToString();
-                return string.Equals(res, "ok", StringComparison.OrdinalIgnoreCase);
+                bool isOk;
+                using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={filePath};Mode=ReadOnly;Pooling=False"))
+                {
+                    conn.Open();
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "PRAGMA quick_check;";
+                    var res = cmd.ExecuteScalar()?.ToString();
+                    isOk = string.Equals(res, "ok", StringComparison.OrdinalIgnoreCase);
+                }
+
+                // Dọn ngay file -wal/-shm do SQLite tự tạo khi mở kiểm tra bản snapshot tạm
+                if (filePath.EndsWith("_tmp", StringComparison.OrdinalIgnoreCase) ||
+                    filePath.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
+                    filePath.EndsWith(".rollback", StringComparison.OrdinalIgnoreCase))
+                {
+                    try { if (File.Exists($"{filePath}-wal")) File.Delete($"{filePath}-wal"); } catch { }
+                    try { if (File.Exists($"{filePath}-shm")) File.Delete($"{filePath}-shm"); } catch { }
+                }
+
+                return isOk;
             }
             catch (Exception ex)
             {
@@ -1119,12 +1133,25 @@ namespace TaxPersonnelManagement.Services
 
         private static void SafeDeleteFileIfExists(string path)
         {
+            if (string.IsNullOrWhiteSpace(path)) return;
+
             try
             {
-                if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                if (File.Exists(path))
+                {
+                    ClearReadOnlyAttribute(path);
                     File.Delete(path);
+                }
             }
             catch { }
+
+            if (path.EndsWith("_tmp", StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".rollback", StringComparison.OrdinalIgnoreCase))
+            {
+                try { if (File.Exists($"{path}-wal")) { ClearReadOnlyAttribute($"{path}-wal"); File.Delete($"{path}-wal"); } } catch { }
+                try { if (File.Exists($"{path}-shm")) { ClearReadOnlyAttribute($"{path}-shm"); File.Delete($"{path}-shm"); } } catch { }
+            }
         }
 
         /// <summary>

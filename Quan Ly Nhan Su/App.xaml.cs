@@ -208,6 +208,20 @@ namespace TaxPersonnelManagement
                 string x86Dir = Path.Combine(baseDir, "x86");
                 if (Directory.Exists(x86Dir))
                     Directory.Delete(x86Dir, recursive: true);
+
+                // Dọn các file tạm SQLite cũ (*_tmp-wal, *_tmp-shm, *.upload_tmp, ...) nếu không có giao dịch Pull đang chờ phục hồi
+                bool hasPendingPull = Directory.GetFiles(baseDir, "*.pull_journal.json").Length > 0 ||
+                                      Directory.GetFiles(baseDir, "*.pull_cleanup_marker.json").Length > 0;
+                if (!hasPendingPull)
+                {
+                    foreach (var pattern in new[] { "*.upload_tmp*", "*.sync_tmp*", "*.rollback_tmp*", "*.restore_tmp*" })
+                    {
+                        foreach (var tmpFile in Directory.GetFiles(baseDir, pattern))
+                        {
+                            try { File.Delete(tmpFile); } catch { }
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {
