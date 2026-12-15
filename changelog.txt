@@ -1,3 +1,10 @@
+## v1.7.0.11 — 2026-12-15
+- [Đồng bộ Google Drive & Bảo vệ Dữ liệu Giữa Nhiều Máy]:
+    + Đồng bộ hóa quá trình nạp token Google Drive khi khởi động (`SemaphoreSlim`) để khắc phục tình trạng không hiện hộp thoại hỏi tải dữ liệu mới khi mở app trên máy khác.
+    + Tăng cường kiểm tra xung đột trước khi đẩy dữ liệu lúc đóng app (`PreflightCloudConflictShouldSkipPushAsync` đối chiếu thêm MD5/baseline với Drive), ngăn tuyệt đối việc máy có dữ liệu cũ tự đẩy đè lên bản mới trên Google Drive.
+- [Phân hệ Theo dõi Nâng lương]:
+    + Chế độ `Nâng lương trước hạn` trong hộp thoại **Nhập Số QĐ nâng lương hàng loạt** lọc đúng theo **Năm đang chọn** và loại bỏ nhân sự đã kịch khung, vượt khung để khớp số lượng với bộ lọc `Chưa vượt khung` bên ngoài.
+
 ## v1.7.0.10 — 2026-12-15
 - [Đồng bộ Bộ lọc & Giao diện Theo dõi Nâng lương]:
     + Hộp thoại **Nhập Số QĐ nâng lương hàng loạt**: lấy động danh sách năm theo các năm thực tế còn nhân sự đến hạn nâng lương (`ExpectedSalaryIncreaseDate`) và mặc định chọn kỳ `Cả năm` để số lượng khớp hoàn toàn với bảng ngoài.

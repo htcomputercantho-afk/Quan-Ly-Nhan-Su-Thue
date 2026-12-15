@@ -2515,6 +2515,12 @@ namespace TaxPersonnelManagement
                         hasConflict = true;
                 }
 
+                // Kiểm tra thêm theo MD5/baseline: nếu trên Drive có bản từ máy khác mà máy này chưa từng Pull về thì tuyệt đối cảnh báo trước khi Push
+                if (!hasConflict && cloudInfo != null && App.DriveSync.ShouldPromptStartupDownload(cloudInfo, out _))
+                {
+                    hasConflict = true;
+                }
+
                 if (hasConflict)
                 {
                     string message = $"CẢNH BÁO XUNG ĐỘT DỮ LIỆU!\n\n" +

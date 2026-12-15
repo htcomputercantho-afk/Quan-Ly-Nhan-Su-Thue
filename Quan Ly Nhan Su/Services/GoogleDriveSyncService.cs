@@ -203,6 +203,7 @@ namespace TaxPersonnelManagement.Services
         private string?         _cachedFolderId;
         private string?         _connectedDisplayName;
         private string?         _connectedEmail;
+        private readonly SemaphoreSlim _tokenLoadLock = new(1, 1);
 
         /// <summary>
         /// Thời điểm sửa đổi của file Drive ghi nhận lúc mở app (dùng để phát hiện xung đột khi đóng app).
@@ -230,8 +231,13 @@ namespace TaxPersonnelManagement.Services
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!HasSavedToken()) return false;
+
+            await _tokenLoadLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                if (_driveService != null && _credential?.Token != null && !_credential.Token.IsStale)
+                    return true;
+
                 var clientSecrets = new ClientSecrets
                 {
                     ClientId     = CLIENT_ID,
@@ -262,6 +268,10 @@ namespace TaxPersonnelManagement.Services
             catch
             {
                 return false;
+            }
+            finally
+            {
+                _tokenLoadLock.Release();
             }
         }
 

@@ -213,23 +213,20 @@ namespace TaxPersonnelManagement.Views
 
                 foreach (var p in personnelList)
                 {
-                    if (IsEarlyMode && (p.ExceedFramePercent > 0 || IsAtMaxSalaryStep(p.CurrentSalaryStep)))
+                    if (IsEarlyMode)
                     {
-                        continue;
+                        if (p.ExceedFramePercent > 0 || IsAtMaxSalaryStep(p.CurrentSalaryStep))
+                            continue;
+                        if (!p.ExpectedSalaryIncreaseDate.HasValue || p.ExpectedSalaryIncreaseDate.Value.Year != year)
+                            continue;
                     }
-
-                    bool inHalf(DateTime? dt)
+                    else
                     {
-                        if (!dt.HasValue || dt.Value.Year != year) return false;
-                        if (half == 0) return true;
-                        return half == 1 ? (dt.Value.Month >= 1 && dt.Value.Month <= 6) : (dt.Value.Month >= 7 && dt.Value.Month <= 12);
-                    }
-
-                    bool matchExpected = inHalf(p.ExpectedSalaryIncreaseDate);
-
-                    if (!IsEarlyMode && !matchExpected)
-                    {
-                        continue;
+                        if (!p.ExpectedSalaryIncreaseDate.HasValue || p.ExpectedSalaryIncreaseDate.Value.Year != year)
+                            continue;
+                        int m = p.ExpectedSalaryIncreaseDate.Value.Month;
+                        if (half == 1 && (m < 1 || m > 6)) continue;
+                        if (half == 2 && (m < 7 || m > 12)) continue;
                     }
 
                     // Check if employee already has a SalaryRecord with DecisionNumber in this year
