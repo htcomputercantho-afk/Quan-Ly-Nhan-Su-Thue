@@ -190,9 +190,15 @@ namespace TaxPersonnelManagement.Views
 
                 foreach (var p in personnelList)
                 {
+                    if (IsEarlyMode && (p.ExceedFramePercent > 0 || IsAtMaxSalaryStep(p.CurrentSalaryStep)))
+                    {
+                        continue;
+                    }
+
                     bool inHalf(DateTime? dt)
                     {
                         if (!dt.HasValue || dt.Value.Year != year) return false;
+                        if (half == 0) return true;
                         return half == 1 ? (dt.Value.Month >= 1 && dt.Value.Month <= 6) : (dt.Value.Month >= 7 && dt.Value.Month <= 12);
                     }
 
@@ -293,8 +299,18 @@ namespace TaxPersonnelManagement.Views
             }
             catch (Exception ex)
             {
-                new WarningWindow($"Lỗi tải danh sách công chức: {ex.Message}", "Lỗi").ShowDialog();
+                new WarningWindow($"Lỗi tải danh sách nhân sự: {ex.Message}", "Lỗi").ShowDialog();
             }
+        }
+
+        private static bool IsAtMaxSalaryStep(string? currentStep)
+        {
+            if (string.IsNullOrWhiteSpace(currentStep) || !currentStep.Contains('/')) return false;
+            var parts = currentStep.Split('/');
+            return parts.Length == 2 &&
+                   int.TryParse(parts[0].Trim(), out int cur) &&
+                   int.TryParse(parts[1].Trim(), out int max) &&
+                   max > 0 && cur >= max;
         }
 
         private static void ComputeNextSalary(
@@ -397,7 +413,7 @@ namespace TaxPersonnelManagement.Views
             if (txtSummary == null) return;
             int shown = _filteredCandidates.Count;
             int selected = _allCandidates.Count(c => c.IsSelected);
-            txtSummary.Text = $"Hiển thị: {shown} công chức | Đã chọn: {selected} công chức";
+            txtSummary.Text = $"Hiển thị: {shown} nhân sự | Đã chọn: {selected} nhân sự";
         }
 
         private void btnCancel_Click(object sender, RoutedEventArgs e)
@@ -426,7 +442,7 @@ namespace TaxPersonnelManagement.Views
             var selectedItems = _allCandidates.Where(c => c.IsSelected).ToList();
             if (selectedItems.Count == 0)
             {
-                new WarningWindow("Vui lòng tích chọn ít nhất 1 công chức để áp dụng quyết định!", "Chưa chọn công chức").ShowDialog();
+                new WarningWindow("Vui lòng tích chọn ít nhất 1 nhân sự để áp dụng quyết định!", "Chưa chọn nhân sự").ShowDialog();
                 return;
             }
 
@@ -436,7 +452,7 @@ namespace TaxPersonnelManagement.Views
                 string names = string.Join(", ", duplicates.Take(5).Select(d => $"{d.FullName} ({d.ExistingDecisionInfo})"));
                 if (duplicates.Count > 5) names += $" và {duplicates.Count - 5} người khác";
                 var confirm = MessageBox.Show(
-                    $"Có {duplicates.Count} công chức đã có QĐ nâng lương trong năm {SelectedYear}: {names}.\nBạn có chắc chắn muốn tiếp tục ghi thêm QĐ cho những người này không?",
+                    $"Có {duplicates.Count} nhân sự đã có QĐ nâng lương trong năm {SelectedYear}: {names}.\nBạn có chắc chắn muốn tiếp tục ghi thêm QĐ cho những người này không?",
                     "Cảnh báo trùng quyết định",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning);
@@ -517,7 +533,7 @@ namespace TaxPersonnelManagement.Views
                 }
 
                 context.SaveChanges();
-                new SuccessWindow($"Đã lưu QĐ \"{decisionNo}\" ({raiseType}) cho {updatedCount} công chức!", "Thành công").ShowDialog();
+                new SuccessWindow($"Đã lưu QĐ \"{decisionNo}\" ({raiseType}) cho {updatedCount} nhân sự!", "Thành công").ShowDialog();
                 DialogResult = true;
                 Close();
             }

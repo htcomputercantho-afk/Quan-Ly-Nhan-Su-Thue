@@ -102,6 +102,15 @@ namespace TaxPersonnelManagement.Views
             cbPeriod.ItemsSource = periods;
             cbPeriod.SelectedIndex = 0;
 
+            var scopes = new List<FilterItem>
+            {
+                new FilterItem { Label = "Tất cả đối tượng nâng lương", Value = 0 },
+                new FilterItem { Label = "Chưa vượt khung, chưa kịch khung", Value = 1 },
+                new FilterItem { Label = "Đã vượt khung / kịch khung", Value = 2 }
+            };
+            cbSalaryScope.ItemsSource = scopes;
+            cbSalaryScope.SelectedIndex = 0;
+
             UpdateYearFilterOptions();
         }
 
@@ -160,6 +169,16 @@ namespace TaxPersonnelManagement.Views
             LoadData();
         }
 
+        private static bool IsAtMaxSalaryStep(string? currentStep)
+        {
+            if (string.IsNullOrWhiteSpace(currentStep) || !currentStep.Contains('/')) return false;
+            var parts = currentStep.Split('/');
+            return parts.Length == 2 &&
+                   int.TryParse(parts[0].Trim(), out int cur) &&
+                   int.TryParse(parts[1].Trim(), out int max) &&
+                   max > 0 && cur >= max;
+        }
+
         private void LoadData()
         {
             try
@@ -214,7 +233,21 @@ namespace TaxPersonnelManagement.Views
                         "Tổ Quản lý, hỗ trợ doanh nghiệp số 2"
                     };
 
-                    _fullSalaryList = query.AsEnumerable()
+                    var filteredItems = query.AsEnumerable();
+
+                    if (cbSalaryScope?.SelectedItem is FilterItem selectedScope && selectedScope.Value != 0)
+                    {
+                        if (selectedScope.Value == 1)
+                        {
+                            filteredItems = filteredItems.Where(p => p.ExceedFramePercent <= 0 && !IsAtMaxSalaryStep(p.CurrentSalaryStep));
+                        }
+                        else if (selectedScope.Value == 2)
+                        {
+                            filteredItems = filteredItems.Where(p => p.ExceedFramePercent > 0 || IsAtMaxSalaryStep(p.CurrentSalaryStep));
+                        }
+                    }
+
+                    _fullSalaryList = filteredItems
                                     .OrderBy(p =>
                                     {
                                         string dept = (p.Department ?? "").Trim();
@@ -339,7 +372,14 @@ namespace TaxPersonnelManagement.Views
                 if (mi.Tag is int id)
                 {
                     using var context = new AppDbContext();
-                    p = context.Personnel.Find(id);
+                    p = context.Personnel
+                        .AsNoTracking()
+                        .Include(x => x.SalaryRecords)
+                        .Include(x => x.LeaveHistories)
+                        .Include(x => x.EvaluationRecords)
+                        .Include(x => x.PersonnelDegrees)
+                        .Include(x => x.WorkHistoryRecords)
+                        .FirstOrDefault(x => x.Id == id);
                 }
             }
 
@@ -437,6 +477,11 @@ namespace TaxPersonnelManagement.Views
                             title = $"DANH SÁCH NHÂN SỰ ĐẾN HẠN NÂNG LƯƠNG - {yearText} ({periodText})".ToUpper();
                         }
 
+                        if (cbSalaryScope?.SelectedItem is FilterItem scopeFilter && scopeFilter.Value != 0)
+                        {
+                            title += $" - {scopeFilter.Label}".ToUpper();
+                        }
+
                         var titleRange = worksheet.Range("A1:L1");
                         titleRange.Merge();
                         titleRange.Value = title;
@@ -448,7 +493,7 @@ namespace TaxPersonnelManagement.Views
                         titleRange.Style.Font.FontColor = XLColor.DarkGreen;
 
                         // 2. Tiêu đề các cột
-                        string[] headers = { "STT", "Họ và tên", "Ngày sinh", "Mã ngạch", "Bậc lương", "Hệ số lương", "% Vượt khung", "Thời điểm tính bậc lương lần sau", "Tháng", "Dự kiến lên lương", "Số QĐ đã nâng bậc", "Ghi chú" };
+                        string[] headers = { "STT", "Họ và tên", "Ngày sinh", "Mã ngạch", "Bậc lương", "Hệ số lương", "% Vượt khung", "Thời điểm tính bậc lương lần sau", "Số QĐ đã nâng bậc", "Tháng", "Dự kiến lên lương", "Ghi chú" };
 
                         for (int i = 0; i < headers.Length; i++)
                         {
@@ -479,17 +524,17 @@ namespace TaxPersonnelManagement.Views
                                 nextStepCell.Value = DatePickerHelper.FormatDateForDisplay(item.NextSalaryStepDate.Value);
                             }
 
+                            worksheet.Cell(r, 9).Value = item.LatestSalaryDecisionNumber;
+
                             if (item.ExpectedSalaryIncreaseDate.HasValue)
                             {
                                 int month = item.ExpectedSalaryIncreaseDate.Value.Month;
-                                worksheet.Cell(r, 9).Value = month <= 2 ? month.ToString("00") : month.ToString();
-                                var nextDateCell = worksheet.Cell(r, 10);
+                                worksheet.Cell(r, 10).Value = month <= 2 ? month.ToString("00") : month.ToString();
+                                var nextDateCell = worksheet.Cell(r, 11);
                                 nextDateCell.Value = DatePickerHelper.FormatDateForDisplay(item.ExpectedSalaryIncreaseDate.Value);
                                 nextDateCell.Style.Font.FontColor = XLColor.FromHtml("#1565C0"); // Professional Navy Blue
                                 nextDateCell.Style.Font.Bold = true;
                             }
-
-                            worksheet.Cell(r, 11).Value = item.LatestSalaryDecisionNumber;
 
                             if (!string.IsNullOrEmpty(item.SalaryIncreaseDelayType) && item.SalaryIncreaseDelayType != "-- Không lùi --")
                             {
@@ -579,7 +624,7 @@ namespace TaxPersonnelManagement.Views
                         {
                             worksheet.Columns().AdjustToContents();
                             worksheet.Column(8).Width = 20;
-                            worksheet.Column(10).Width = 20;
+                            worksheet.Column(11).Width = 20;
 
                             // Alignment: Center all data cells by default, except Name (Col 2)
                             var dataRange = worksheet.Range(4, 1, row - 1, 12);

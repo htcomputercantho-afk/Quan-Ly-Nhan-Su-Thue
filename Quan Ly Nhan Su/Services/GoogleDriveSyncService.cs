@@ -484,6 +484,60 @@ namespace TaxPersonnelManagement.Services
             return PushDetailedAsync(new RealDrivePushTransport(this), DB_PATH, SYNC_STATE_FILE, cancellationToken);
         }
 
+        /// <summary>
+        /// Dùng khi người dùng xác nhận tạo lại bản sao lưu mới trên Drive (khi file cũ trên Drive đã bị xóa hoặc đổi tài khoản).
+        /// Xóa baseline sync_state.json cũ một cách an toàn bên trong SyncOperationMutex rồi tải lên bản mới.
+        /// </summary>
+        public async Task<PushResult> PushCreateNewBaselineAsync(CancellationToken cancellationToken = default)
+        {
+            if (_driveService == null)
+                return new PushResult { Status = PushStatus.SkippedNotConnected, Message = "Chưa kết nối Google Drive." };
+
+            SyncOperationLease? opLease = null;
+            try
+            {
+                opLease = await SyncOperationMutex.AcquireAsync(TimeSpan.FromSeconds(15), cancellationToken).ConfigureAwait(false);
+                DeleteFileWithRetry(SYNC_STATE_FILE);
+                DeleteFileWithRetry($"{SYNC_STATE_FILE}.tmp");
+                return await PushDetailedCoreAsync(new RealDrivePushTransport(this), DB_PATH, SYNC_STATE_FILE, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return new PushResult
+                {
+                    Status = PushStatus.Cancelled,
+                    Message = "Thao tác đẩy dữ liệu lên Google Drive đã bị hủy.",
+                    StillHasUnpushedChanges = true
+                };
+            }
+            catch (TimeoutException tex)
+            {
+                return new PushResult
+                {
+                    Status = PushStatus.TimedOut,
+                    Message = $"Hết thời gian chờ khi đồng bộ Google Drive: {tex.Message}",
+                    StillHasUnpushedChanges = true
+                };
+            }
+            catch (Exception ex)
+            {
+                App.DebugLog($"PushCreateNewBaselineAsync error: {ex.Message}");
+                return new PushResult
+                {
+                    Status = PushStatus.Failed,
+                    Message = $"Lỗi tạo bản sao lưu mới trên Google Drive: {ex.Message}",
+                    StillHasUnpushedChanges = true
+                };
+            }
+            finally
+            {
+                if (opLease != null)
+                {
+                    await opLease.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+        }
+
         internal Task<PushResult> PushFinalAsync(
             FinalSyncOperationLease finalLease,
             CancellationToken cancellationToken = default)
@@ -993,12 +1047,67 @@ namespace TaxPersonnelManagement.Services
             );
         }
 
+        private static void ClearReadOnlyAttribute(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+            try
+            {
+                var attrs = File.GetAttributes(path);
+                if ((attrs & FileAttributes.ReadOnly) != 0)
+                {
+                    File.SetAttributes(path, attrs & ~FileAttributes.ReadOnly);
+                }
+            }
+            catch { }
+        }
+
+        private static void DeleteFileWithRetry(string path, int maxRetries = 6)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+
+            for (int attempt = 0; attempt < maxRetries; attempt++)
+            {
+                try
+                {
+                    ClearReadOnlyAttribute(path);
+                    File.Delete(path);
+                    if (!File.Exists(path)) return;
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    if (attempt == maxRetries - 1) throw;
+                    try { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); } catch { }
+                    Thread.Sleep(150);
+                }
+            }
+        }
+
+        private static void MoveFileWithRetry(string sourcePath, string destPath, int maxRetries = 6)
+        {
+            for (int attempt = 0; attempt < maxRetries; attempt++)
+            {
+                try
+                {
+                    ClearReadOnlyAttribute(sourcePath);
+                    ClearReadOnlyAttribute(destPath);
+                    File.Move(sourcePath, destPath, overwrite: true);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    if (attempt == maxRetries - 1) throw;
+                    try { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); } catch { }
+                    Thread.Sleep(150);
+                }
+            }
+        }
+
         private static bool DeleteSidecarFilesStrict(string walPath, string shmPath)
         {
             try
             {
-                if (File.Exists(walPath)) File.Delete(walPath);
-                if (File.Exists(shmPath)) File.Delete(shmPath);
+                DeleteFileWithRetry(walPath);
+                DeleteFileWithRetry(shmPath);
                 return !File.Exists(walPath) && !File.Exists(shmPath);
             }
             catch (Exception ex)
@@ -1687,36 +1796,47 @@ namespace TaxPersonnelManagement.Services
                 // 1. Khôi phục hoặc dọn database chính
                 if (journal.OldDbExisted)
                 {
-                    if (!File.Exists(paths.Rollback) ||
-                        !VerifySqliteSnapshotFile(paths.Rollback) ||
-                        string.IsNullOrWhiteSpace(journal.OldDbMd5) ||
-                        !string.Equals(ComputeFileMd5(paths.Rollback), journal.OldDbMd5, StringComparison.OrdinalIgnoreCase))
-                    {
-                        errorMessage = "Bản backup database (.rollback) không tồn tại, bị hỏng hoặc sai MD5.";
-                        return false;
-                    }
+                    // Nếu mới ở trạng thái Prepared (chưa đụng vào DB chính) và DB chính đã nguyên vẹn khớp MD5 cũ -> giữ nguyên, không cần ghi đè
+                    bool preparedDbAlreadyIntact =
+                        journal.State == PullJournalState.Prepared &&
+                        File.Exists(dbPath) &&
+                        !string.IsNullOrWhiteSpace(journal.OldDbMd5) &&
+                        VerifySqliteSnapshotFile(dbPath) &&
+                        string.Equals(ComputeFileMd5(dbPath), journal.OldDbMd5, StringComparison.OrdinalIgnoreCase);
 
-                    if (!CopyAndFlushToDisk(paths.Rollback, paths.RestoreTmp) ||
-                        !VerifySqliteSnapshotFile(paths.RestoreTmp) ||
-                        !string.Equals(ComputeFileMd5(paths.RestoreTmp), journal.OldDbMd5, StringComparison.OrdinalIgnoreCase))
+                    if (!preparedDbAlreadyIntact)
                     {
-                        errorMessage = "Không thể tạo/xác minh file tạm phục hồi (.restore_tmp).";
-                        return false;
-                    }
+                        if (!File.Exists(paths.Rollback) ||
+                            !VerifySqliteSnapshotFile(paths.Rollback) ||
+                            string.IsNullOrWhiteSpace(journal.OldDbMd5) ||
+                            !string.Equals(ComputeFileMd5(paths.Rollback), journal.OldDbMd5, StringComparison.OrdinalIgnoreCase))
+                        {
+                            errorMessage = "Bản backup database (.rollback) không tồn tại, bị hỏng hoặc sai MD5.";
+                            return false;
+                        }
 
-                    if (!DeleteSidecarFilesStrict(paths.Wal, paths.Shm))
-                    {
-                        errorMessage = "Không thể xóa WAL/SHM trước khi khôi phục database cũ.";
-                        return false;
-                    }
+                        if (!CopyAndFlushToDisk(paths.Rollback, paths.RestoreTmp) ||
+                            !VerifySqliteSnapshotFile(paths.RestoreTmp) ||
+                            !string.Equals(ComputeFileMd5(paths.RestoreTmp), journal.OldDbMd5, StringComparison.OrdinalIgnoreCase))
+                        {
+                            errorMessage = "Không thể tạo/xác minh file tạm phục hồi (.restore_tmp).";
+                            return false;
+                        }
 
-                    File.Move(paths.RestoreTmp, dbPath, overwrite: true);
+                        if (!DeleteSidecarFilesStrict(paths.Wal, paths.Shm))
+                        {
+                            errorMessage = "Không thể xóa WAL/SHM trước khi khôi phục database cũ.";
+                            return false;
+                        }
 
-                    if (!VerifySqliteSnapshotFile(dbPath) ||
-                        !string.Equals(ComputeFileMd5(dbPath), journal.OldDbMd5, StringComparison.OrdinalIgnoreCase))
-                    {
-                        errorMessage = "Database sau khi khôi phục không đạt kiểm tra toàn vẹn.";
-                        return false;
+                        MoveFileWithRetry(paths.RestoreTmp, dbPath);
+
+                        if (!VerifySqliteSnapshotFile(dbPath) ||
+                            !string.Equals(ComputeFileMd5(dbPath), journal.OldDbMd5, StringComparison.OrdinalIgnoreCase))
+                        {
+                            errorMessage = "Database sau khi khôi phục không đạt kiểm tra toàn vẹn.";
+                            return false;
+                        }
                     }
                 }
                 else
@@ -1726,43 +1846,50 @@ namespace TaxPersonnelManagement.Services
                         errorMessage = "Không thể xóa WAL/SHM khi khôi phục trạng thái chưa có DB.";
                         return false;
                     }
-                    if (File.Exists(dbPath))
-                        File.Delete(dbPath);
+                    DeleteFileWithRetry(dbPath);
                 }
 
                 // 2. Khôi phục hoặc xóa SyncState tương ứng
                 if (journal.OldSyncStateExisted)
                 {
-                    if (!File.Exists(paths.StateRollback) ||
-                        string.IsNullOrWhiteSpace(journal.OldSyncStateBackupMd5) ||
-                        !string.Equals(ComputeFileMd5(paths.StateRollback), journal.OldSyncStateBackupMd5, StringComparison.OrdinalIgnoreCase))
-                    {
-                        errorMessage = "Bản backup sync_state.json (.rollback) bị thiếu hoặc sai MD5.";
-                        return false;
-                    }
+                    bool preparedStateAlreadyIntact =
+                        journal.State == PullJournalState.Prepared &&
+                        File.Exists(syncStatePath) &&
+                        !string.IsNullOrWhiteSpace(journal.OldSyncStateBackupMd5) &&
+                        string.Equals(ComputeFileMd5(syncStatePath), journal.OldSyncStateBackupMd5, StringComparison.OrdinalIgnoreCase);
 
-                    string stateRestoreTmp = $"{syncStatePath}.restore_tmp";
-                    if (!CopyAndFlushToDisk(paths.StateRollback, stateRestoreTmp) ||
-                        !string.Equals(ComputeFileMd5(stateRestoreTmp), journal.OldSyncStateBackupMd5, StringComparison.OrdinalIgnoreCase))
+                    if (!preparedStateAlreadyIntact)
                     {
-                        errorMessage = "Không thể tạo file tạm phục hồi sync_state.json.";
-                        return false;
-                    }
+                        if (!File.Exists(paths.StateRollback) ||
+                            string.IsNullOrWhiteSpace(journal.OldSyncStateBackupMd5) ||
+                            !string.Equals(ComputeFileMd5(paths.StateRollback), journal.OldSyncStateBackupMd5, StringComparison.OrdinalIgnoreCase))
+                        {
+                            errorMessage = "Bản backup sync_state.json (.rollback) bị thiếu hoặc sai MD5.";
+                            return false;
+                        }
 
-                    File.Move(stateRestoreTmp, syncStatePath, overwrite: true);
+                        string stateRestoreTmp = $"{syncStatePath}.restore_tmp";
+                        if (!CopyAndFlushToDisk(paths.StateRollback, stateRestoreTmp) ||
+                            !string.Equals(ComputeFileMd5(stateRestoreTmp), journal.OldSyncStateBackupMd5, StringComparison.OrdinalIgnoreCase))
+                        {
+                            errorMessage = "Không thể tạo file tạm phục hồi sync_state.json.";
+                            return false;
+                        }
 
-                    if (!File.Exists(syncStatePath) ||
-                        !string.Equals(ComputeFileMd5(syncStatePath), journal.OldSyncStateBackupMd5, StringComparison.OrdinalIgnoreCase))
-                    {
-                        errorMessage = "sync_state.json sau khi khôi phục không khớp MD5 backup.";
-                        return false;
+                        MoveFileWithRetry(stateRestoreTmp, syncStatePath);
+
+                        if (!File.Exists(syncStatePath) ||
+                            !string.Equals(ComputeFileMd5(syncStatePath), journal.OldSyncStateBackupMd5, StringComparison.OrdinalIgnoreCase))
+                        {
+                            errorMessage = "sync_state.json sau khi khôi phục không khớp MD5 backup.";
+                            return false;
+                        }
                     }
                 }
                 else
                 {
                     // Trước Pull chưa có SyncState -> xóa SyncState mới nếu đã lỡ tạo và xác nhận không còn tồn tại
-                    if (File.Exists(syncStatePath))
-                        File.Delete(syncStatePath);
+                    DeleteFileWithRetry(syncStatePath);
                     SafeDeleteFileIfExists($"{syncStatePath}.tmp");
                     if (File.Exists(syncStatePath))
                     {
@@ -2301,7 +2428,7 @@ namespace TaxPersonnelManagement.Services
             // 3. Xóa Journal nghiêm ngặt
             if (File.Exists(paths.Journal))
             {
-                File.Delete(paths.Journal);
+                DeleteFileWithRetry(paths.Journal);
                 if (File.Exists(paths.Journal))
                 {
                     errorMessage = "Không thể xóa journal sau khi đã ghi cleanup marker.";
@@ -2330,10 +2457,7 @@ namespace TaxPersonnelManagement.Services
                     return false;
                 }
 
-                if (File.Exists(paths.CleanupMarker))
-                {
-                    File.Delete(paths.CleanupMarker);
-                }
+                DeleteFileWithRetry(paths.CleanupMarker);
                 SafeDeleteFileIfExists(paths.CleanupMarkerTmp);
                 if (File.Exists(paths.CleanupMarker))
                 {

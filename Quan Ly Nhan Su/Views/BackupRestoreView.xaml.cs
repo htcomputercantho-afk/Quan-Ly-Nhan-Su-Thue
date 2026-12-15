@@ -475,6 +475,23 @@ namespace TaxPersonnelManagement.Views
                 if (isUpload)
                 {
                     var pushRes = await _driveService.PushDetailedAsync();
+                    if (pushRes.Status == PushStatus.RemoteMissing || pushRes.Status == PushStatus.UnknownBaseline)
+                    {
+                        var confirmNew = new ConfirmWindow(
+                            $"{pushRes.Message}\n\n(Có thể file sao lưu cũ trên Google Drive đã bị xóa hoặc bạn vừa đổi tài khoản Google Drive).\n\nBạn có muốn tạo một bản sao lưu mới từ dữ liệu hiện tại trên máy này lên Google Drive không?",
+                            "Tạo Bản Sao Lưu Mới Trên Drive");
+                        if (Window.GetWindow(this) is Window parentConfirm) confirmNew.Owner = parentConfirm;
+
+                        if (confirmNew.ShowDialog() == true)
+                        {
+                            pushRes = await _driveService.PushCreateNewBaselineAsync();
+                        }
+                        else
+                        {
+                            return;
+                        }
+                    }
+
                     if (pushRes.IsSuccess)
                     {
                         await RefreshDriveBackupsUIAsync(promptRestoreIfFound: false);

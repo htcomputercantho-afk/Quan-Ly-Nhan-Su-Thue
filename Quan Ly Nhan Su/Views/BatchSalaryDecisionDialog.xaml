@@ -40,7 +40,7 @@
                 <materialDesign:PackIcon Kind="FileDocumentEditOutline" Width="28" Height="28" Foreground="White" VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <StackPanel>
                     <TextBlock Text="NHẬP SỐ QUYẾT ĐỊNH NÂNG LƯƠNG HÀNG LOẠT" FontSize="17" FontWeight="Bold" Foreground="White"/>
-                    <TextBlock Text="Tự động cập nhật Số QĐ, Ngày ký QĐ vào Diễn biến quá trình lương của từng công chức" FontSize="12.5" Foreground="#E0F2FE" Margin="0,2,0,0"/>
+                    <TextBlock Text="Tự động cập nhật Số QĐ, Ngày ký QĐ vào Diễn biến quá trình lương của từng nhân sự" FontSize="12.5" Foreground="#E0F2FE" Margin="0,2,0,0"/>
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -114,6 +114,7 @@
                         <TextBlock Text="Kỳ nâng lương (theo mốc tính bậc)" FontSize="12.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,4"/>
                         <ComboBox x:Name="cboHalfYear" Height="36" FontSize="13.5" SelectionChanged="FilterCriteria_Changed"
                                   Style="{StaticResource MaterialDesignOutlinedComboBox}" Padding="10,6">
+                            <ComboBoxItem Content="Cả năm" Tag="0"/>
                             <ComboBoxItem Content="6 tháng đầu năm (Tháng 1 - 6)" Tag="1" IsSelected="True"/>
                             <ComboBoxItem Content="6 tháng cuối năm (Tháng 7 - 12)" Tag="2"/>
                         </ComboBox>
@@ -131,9 +132,9 @@
                         </ComboBox>
                     </StackPanel>
 
-                    <!-- Tìm kiếm công chức -->
+                    <!-- Tìm kiếm nhân sự -->
                     <StackPanel Grid.Column="4">
-                        <TextBlock Text="Tìm nhanh công chức" FontSize="12.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,4"/>
+                        <TextBlock Text="Tìm nhanh nhân sự" FontSize="12.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,4"/>
                         <TextBox x:Name="txtSearch" Height="36" Padding="10,6" FontSize="13.5"
                                  BorderBrush="#CBD5E1" BorderThickness="1" VerticalContentAlignment="Center"
                                  TextChanged="txtSearch_TextChanged"
@@ -311,7 +312,7 @@
         <!-- Footer -->
         <Grid Grid.Row="3" Margin="0,14,0,0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock x:Name="txtSummary" Text="Hiển thị: 0 | Đã chọn: 0 công chức" FontSize="13.5" FontWeight="SemiBold" Foreground="#334155"/>
+                <TextBlock x:Name="txtSummary" Text="Hiển thị: 0 | Đã chọn: 0 nhân sự" FontSize="13.5" FontWeight="SemiBold" Foreground="#334155"/>
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

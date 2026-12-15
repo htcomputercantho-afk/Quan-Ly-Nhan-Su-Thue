@@ -341,6 +341,11 @@ namespace TaxPersonnelManagement.Views
             }
             catch (Exception ex)
             {
+                if (ex is SyncGateClosedException || ex.InnerException is SyncGateClosedException || DbSyncCoordinator.IsShutdownSharedSealed)
+                {
+                    App.DebugLog($"LoadSchedules skipped during shutdown/logout: {ex.Message}");
+                    return;
+                }
                 new WarningWindow($"Lỗi tải danh sách lịch trực:\n{ex.Message}", "Lỗi") { Owner = Window.GetWindow(this) }.ShowDialog();
             }
         }
@@ -535,6 +540,11 @@ namespace TaxPersonnelManagement.Views
             }
             catch (Exception ex)
             {
+                if (ex is SyncGateClosedException || ex.InnerException is SyncGateClosedException || DbSyncCoordinator.IsShutdownSharedSealed)
+                {
+                    App.DebugLog($"LoadLookup skipped during shutdown/logout: {ex.Message}");
+                    return;
+                }
                 new WarningWindow($"Lỗi tra cứu lịch trực:\n{ex.Message}", "Lỗi") { Owner = Window.GetWindow(this) }.ShowDialog();
             }
         }

@@ -1,3 +1,14 @@
+## v1.7.0.8 — 2026-12-15
+- [Phân hệ Theo dõi Nâng lương]:
+    + Chuyển cột `Số QĐ đã nâng bậc` lên ngay sau cột `Thời điểm tính bậc lương lần sau` (cả trên màn hình và khi xuất Excel) để tránh nhầm với kỳ dự kiến lên lương tiếp theo.
+    + Bổ sung bộ lọc đối tượng (`Tất cả đối tượng nâng lương`, `Chưa vượt khung, chưa kịch khung`, `Đã vượt khung / kịch khung`) giúp rà soát danh sách xét nâng lương trước hạn thoáng hơn; hỗ trợ xuất Excel theo đúng bộ lọc đang chọn.
+    + Sửa lỗi trống bảng `Diễn biến quá trình lương` khi bấm **Chỉnh sửa** từ màn hình Theo dõi nâng lương (nạp đầy đủ `SalaryRecords` và các dữ liệu liên quan).
+    + Hộp thoại **Nhập Số QĐ nâng lương hàng loạt**: bổ sung tùy chọn kỳ `Cả năm` cho nâng lương thường xuyên; ở chế độ `Nâng lương trước hạn` chỉ hiển thị nhân sự chưa có `% vượt khung` và chưa kịch khung; đồng bộ nhãn hiển thị thành `nhân sự`.
+- [Đồng bộ & Sao lưu Google Drive / Phục hồi CSDL]:
+    + Khắc phục lỗi `Access to the path is denied` khi phục hồi giao dịch Pull bị gián đoạn lúc khởi động (tự động gỡ thuộc tính `ReadOnly`, giải phóng SQLite pool và thử lại an toàn).
+    + Khi bấm **Đẩy lên** Google Drive mà file sao lưu cũ không còn tồn tại trên Drive (`RemoteMissing`), cho phép người dùng xác nhận tạo mới bản sao lưu từ dữ liệu hiện tại.
+    + Không hiển thị popup lỗi `SyncGateClosedException` tại màn hình Lịch trực khi ứng dụng đang đóng hoặc khởi động lại.
+
 ## v1.7.0.7 — 2026-12-11
 - [Phân hệ Theo dõi Nâng lương]:
     + Bổ sung cột `Số QĐ đã nâng bậc` vào bảng danh sách (trước cột Ghi chú) và đồng bộ cột này khi xuất Excel.
