@@ -1,3 +1,10 @@
+## v1.7.0.10 — 2026-12-15
+- [Đồng bộ Bộ lọc & Giao diện Theo dõi Nâng lương]:
+    + Hộp thoại **Nhập Số QĐ nâng lương hàng loạt**: lấy động danh sách năm theo các năm thực tế còn nhân sự đến hạn nâng lương (`ExpectedSalaryIncreaseDate`) và mặc định chọn kỳ `Cả năm` để số lượng khớp hoàn toàn với bảng ngoài.
+    + Rút gọn tên bộ lọc đối tượng thành `Chưa vượt khung` / `Đã vượt khung` cho gọn gàng, không bị cắt chữ; đổi tiêu đề cột `SỐ QĐ ĐÃ NÂNG BẬC` thành `SỐ QĐ` trên bảng và khi xuất Excel.
+- [Cải thiện Giao diện Hộp thoại Thông báo]:
+    + Bo góc tròn đồng bộ cho các nút `Mở tệp`, `Mở thư mục` và `Đóng` trên hộp thoại thông báo thành công (`SuccessWindow`).
+
 ## v1.7.0.9 — 2026-12-15
 - [Dọn dẹp & Tối ưu Thư mục Ứng dụng]:
     + Tự động xóa ngay các file sidecar `-wal` và `-shm` do SQLite sinh ra khi kiểm tra/sao chép các tệp tạm đồng bộ (`upload_tmp`, `sync_tmp`, `rollback_tmp`, `restore_tmp`).

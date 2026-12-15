@@ -72,14 +72,40 @@
             
             <!-- Actions -->
             <StackPanel Grid.Row="2" Margin="25 5 25 25">
+                <StackPanel.Resources>
+                    <Style x:Key="PillActionButtonStyle" TargetType="Button">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bd"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="20"
+                                            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="Bd" Property="Opacity" Value="0.75"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </StackPanel.Resources>
+
                 <!-- File Action Buttons -->
                 <StackPanel x:Name="pnlActions" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0 0 0 15" Visibility="Collapsed">
                     <Button x:Name="btnOpenFile" Click="OpenFile_Click" Height="40" Padding="18 0"
                             Margin="0 0 12 0" Cursor="Hand"
                             Background="#E8F5E9" BorderBrush="#A5D6A7" BorderThickness="1.5"
                             Foreground="#2E7D32"
-                            materialDesign:ButtonAssist.CornerRadius="20"
-                            Style="{x:Null}">
+                            Style="{StaticResource PillActionButtonStyle}">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Kind="FileDocumentOutline" Width="18" Height="18" 
                                                      VerticalAlignment="Center" Margin="0 0 8 0"/>
@@ -91,8 +117,7 @@
                             Cursor="Hand"
                             Background="#E3F2FD" BorderBrush="#90CAF9" BorderThickness="1.5"
                             Foreground="#1565C0"
-                            materialDesign:ButtonAssist.CornerRadius="20"
-                            Style="{x:Null}">
+                            Style="{StaticResource PillActionButtonStyle}">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Kind="FolderOpenOutline" Width="18" Height="18" 
                                                      VerticalAlignment="Center" Margin="0 0 8 0"/>
@@ -106,9 +131,8 @@
                         Width="160" Height="44" FontSize="14" FontWeight="Bold"
                         Foreground="White" Cursor="Hand"
                         Background="#1565C0" BorderBrush="#1565C0" BorderThickness="0"
-                        materialDesign:ButtonAssist.CornerRadius="22"
                         HorizontalAlignment="Center"
-                        Style="{x:Null}"/>
+                        Style="{StaticResource PillActionButtonStyle}"/>
             </StackPanel>
         </Grid>
     </Border>

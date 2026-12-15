@@ -108,10 +108,33 @@ namespace TaxPersonnelManagement.Views
 
         private void InitControls()
         {
-            int currentYear = DateTime.Now.Year;
-            var years = Enumerable.Range(currentYear - 3, 6).ToList();
-            cboYear.ItemsSource = years;
-            cboYear.SelectedItem = currentYear;
+            try
+            {
+                using var context = new AppDbContext();
+                var distinctYears = context.Personnel
+                    .AsNoTracking()
+                    .Where(p => (string.IsNullOrEmpty(p.Status) || p.Status == "Đang công tác") && p.ExpectedSalaryIncreaseDate.HasValue)
+                    .Select(p => p.ExpectedSalaryIncreaseDate!.Value.Year)
+                    .Distinct()
+                    .OrderBy(y => y)
+                    .ToList();
+
+                if (distinctYears.Count == 0)
+                {
+                    distinctYears.Add(DateTime.Now.Year);
+                }
+
+                cboYear.ItemsSource = distinctYears;
+                int currentYear = DateTime.Now.Year;
+                cboYear.SelectedItem = distinctYears.Contains(currentYear) ? currentYear : distinctYears[0];
+            }
+            catch
+            {
+                int currentYear = DateTime.Now.Year;
+                cboYear.ItemsSource = new List<int> { currentYear };
+                cboYear.SelectedItem = currentYear;
+            }
+
             dpDecisionDate.SelectedDate = DateTime.Today;
             dgCandidates.ItemsSource = _filteredCandidates;
         }
@@ -202,10 +225,9 @@ namespace TaxPersonnelManagement.Views
                         return half == 1 ? (dt.Value.Month >= 1 && dt.Value.Month <= 6) : (dt.Value.Month >= 7 && dt.Value.Month <= 12);
                     }
 
-                    bool matchNextStep = inHalf(p.NextSalaryStepDate);
                     bool matchExpected = inHalf(p.ExpectedSalaryIncreaseDate);
 
-                    if (!IsEarlyMode && !matchNextStep && !matchExpected)
+                    if (!IsEarlyMode && !matchExpected)
                     {
                         continue;
                     }
@@ -226,16 +248,7 @@ namespace TaxPersonnelManagement.Views
                     bool isBackfillOnly = false;
                     if (!IsEarlyMode)
                     {
-                        if (matchNextStep && p.NextSalaryStepDate.HasValue)
-                        {
-                            effectiveDate = p.NextSalaryStepDate.Value;
-                            // If NextSalaryStepDate is already in the selected period and they already have a SalaryRecord at that date without DecisionNumber
-                            isBackfillOnly = p.SalaryRecords?.Any(s => s.StartDate.HasValue && s.StartDate.Value.Date == effectiveDate.Value.Date) == true;
-                        }
-                        else
-                        {
-                            effectiveDate = p.ExpectedSalaryIncreaseDate ?? new DateTime(year, half == 1 ? 1 : 7, 1);
-                        }
+                        effectiveDate = p.ExpectedSalaryIncreaseDate ?? new DateTime(year, half == 2 ? 7 : 1, 1);
                     }
                     else
                     {

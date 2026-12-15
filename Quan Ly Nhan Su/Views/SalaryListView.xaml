@@ -96,7 +96,7 @@
                         </ComboBox>
 
                     <!-- Đối tượng nâng lương (Lọc vượt khung / kịch khung) -->
-                    <ComboBox x:Name="cbSalaryScope" Width="260" Margin="0 0 16 0"
+                    <ComboBox x:Name="cbSalaryScope" Width="240" Margin="0 0 16 0"
                               Style="{StaticResource FilterPillComboBox}"
                               SelectionChanged="cbFilter_SelectionChanged"/>
                 </StackPanel>
@@ -360,7 +360,7 @@
                     
                     <DataGridTextColumn Header="THỜI ĐIỂM&#x0a;TÍNH BẬC LƯƠNG&#x0a;LẦN SAU" Binding="{Binding NextSalaryStepDate, Converter={StaticResource DateFormatterConverter}}" Width="130" ElementStyle="{StaticResource CenterAlignedColumn}" HeaderStyle="{StaticResource WrappedHeaderStyle}"/>
 
-                    <DataGridTemplateColumn Header="SỐ QĐ&#x0a;ĐÃ NÂNG BẬC" Width="145" HeaderStyle="{StaticResource WrappedHeaderStyle}">
+                    <DataGridTemplateColumn Header="SỐ QĐ" Width="145" HeaderStyle="{StaticResource WrappedHeaderStyle}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Border x:Name="brdDecisionNo" Background="#E8F5E9" BorderBrush="#A5D6A7" BorderThickness="1"

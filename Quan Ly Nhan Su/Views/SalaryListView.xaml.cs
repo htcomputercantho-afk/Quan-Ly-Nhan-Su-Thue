@@ -105,8 +105,8 @@ namespace TaxPersonnelManagement.Views
             var scopes = new List<FilterItem>
             {
                 new FilterItem { Label = "Tất cả đối tượng nâng lương", Value = 0 },
-                new FilterItem { Label = "Chưa vượt khung, chưa kịch khung", Value = 1 },
-                new FilterItem { Label = "Đã vượt khung / kịch khung", Value = 2 }
+                new FilterItem { Label = "Chưa vượt khung", Value = 1 },
+                new FilterItem { Label = "Đã vượt khung", Value = 2 }
             };
             cbSalaryScope.ItemsSource = scopes;
             cbSalaryScope.SelectedIndex = 0;
@@ -493,7 +493,7 @@ namespace TaxPersonnelManagement.Views
                         titleRange.Style.Font.FontColor = XLColor.DarkGreen;
 
                         // 2. Tiêu đề các cột
-                        string[] headers = { "STT", "Họ và tên", "Ngày sinh", "Mã ngạch", "Bậc lương", "Hệ số lương", "% Vượt khung", "Thời điểm tính bậc lương lần sau", "Số QĐ đã nâng bậc", "Tháng", "Dự kiến lên lương", "Ghi chú" };
+                        string[] headers = { "STT", "Họ và tên", "Ngày sinh", "Mã ngạch", "Bậc lương", "Hệ số lương", "% Vượt khung", "Thời điểm tính bậc lương lần sau", "Số QĐ", "Tháng", "Dự kiến lên lương", "Ghi chú" };
 
                         for (int i = 0; i < headers.Length; i++)
                         {
