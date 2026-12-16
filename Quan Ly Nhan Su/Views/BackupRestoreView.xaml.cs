@@ -262,6 +262,10 @@ namespace TaxPersonnelManagement.Views
 
         private async Task TryAutoLoadDriveTokenAsync()
         {
+            if (_driveService.IsConnected)
+            {
+                UpdateDriveStatusUI(true);
+            }
             bool loaded = await _driveService.TryLoadSavedTokenAsync();
             UpdateDriveStatusUI(loaded);
             if (loaded)
@@ -475,7 +479,7 @@ namespace TaxPersonnelManagement.Views
                 if (isUpload)
                 {
                     var pushRes = await _driveService.PushDetailedAsync();
-                    if (pushRes.Status == PushStatus.RemoteMissing || pushRes.Status == PushStatus.UnknownBaseline)
+                    if (pushRes.Status == PushStatus.RemoteMissing)
                     {
                         var confirmNew = new ConfirmWindow(
                             $"{pushRes.Message}\n\n(Có thể file sao lưu cũ trên Google Drive đã bị xóa hoặc bạn vừa đổi tài khoản Google Drive).\n\nBạn có muốn tạo một bản sao lưu mới từ dữ liệu hiện tại trên máy này lên Google Drive không?",
@@ -485,6 +489,22 @@ namespace TaxPersonnelManagement.Views
                         if (confirmNew.ShowDialog() == true)
                         {
                             pushRes = await _driveService.PushCreateNewBaselineAsync();
+                        }
+                        else
+                        {
+                            return;
+                        }
+                    }
+                    else if (pushRes.Status == PushStatus.Conflict || pushRes.Status == PushStatus.UnknownBaseline)
+                    {
+                        var confirmOverwrite = new ConfirmWindow(
+                            $"{pushRes.Message}\n\n• Nếu dữ liệu trên máy này là bản chuẩn mới nhất và bạn muốn GHI ĐÈ lên Google Drive, hãy bấm Đồng ý.\n• Nếu bạn muốn lấy dữ liệu từ Drive về, hãy bấm Hủy rồi chọn nút 'Tải về'.",
+                            "Xác Nhận Ghi Đè Dữ Liệu Trên Drive");
+                        if (Window.GetWindow(this) is Window parentConfirm) confirmOverwrite.Owner = parentConfirm;
+
+                        if (confirmOverwrite.ShowDialog() == true)
+                        {
+                            pushRes = await _driveService.PushForceOverwriteAsync();
                         }
                         else
                         {

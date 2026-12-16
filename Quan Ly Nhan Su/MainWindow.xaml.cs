@@ -685,12 +685,15 @@ namespace TaxPersonnelManagement
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var localTime = App.DriveSync.GetLocalDbLastWriteTime();
-                    string message = $"Phát hiện bản sao lưu trên Google Drive MỚI HƠN dữ liệu trên máy này:\n\n" +
-                                     $"• Trên Google Drive: {cloudInfo.ModifiedTime.Value:dd/MM/yyyy HH:mm:ss}\n" +
-                                     $"• Trên máy tính này: {localTime?.ToString("dd/MM/yyyy HH:mm:ss") ?? "Không rõ"}\n\n" +
-                                     $"Bạn có muốn tải dữ liệu mới nhất từ Google Drive về máy không?";
+                    string localDbPath = System.IO.Path.Combine(AppContext.BaseDirectory, "tax_personnel.db");
+                    long? localBytes = System.IO.File.Exists(localDbPath) ? new System.IO.FileInfo(localDbPath).Length : null;
 
-                    var confirmWin = new ConfirmWindow(message, "Đồng Bộ Dữ Liệu Từ Google Drive");
+                    var confirmWin = new DriveSyncConfirmDialog(
+                        DriveSyncConfirmDialog.DialogMode.StartupDownload,
+                        cloudInfo.ModifiedTime,
+                        cloudInfo.Size,
+                        localTime,
+                        localBytes);
                     confirmWin.Owner = this;
                     if (confirmWin.ShowDialog() == true)
                     {
@@ -2523,12 +2526,16 @@ namespace TaxPersonnelManagement
 
                 if (hasConflict)
                 {
-                    string message = $"CẢNH BÁO XUNG ĐỘT DỮ LIỆU!\n\n" +
-                                     $"Dữ liệu trên Google Drive đã được cập nhật từ máy khác vào lúc: {cloudInfo?.ModifiedTime:dd/MM/yyyy HH:mm:ss}.\n\n" +
-                                     $"Nếu tiếp tục đẩy lên, bạn sẽ GHI ĐÈ và làm mất dữ liệu đó.\n\n" +
-                                     $"Bạn có chắc chắn muốn đẩy dữ liệu từ máy này lên Google Drive không?";
+                    var localTime = App.DriveSync.GetLocalDbLastWriteTime();
+                    string localDbPath = System.IO.Path.Combine(AppContext.BaseDirectory, "tax_personnel.db");
+                    long? localBytes = System.IO.File.Exists(localDbPath) ? new System.IO.FileInfo(localDbPath).Length : null;
 
-                    var confirm = new ConfirmWindow(message, "Cảnh Báo Ghi Đè Dữ Liệu");
+                    var confirm = new DriveSyncConfirmDialog(
+                        DriveSyncConfirmDialog.DialogMode.UploadConflict,
+                        cloudInfo?.ModifiedTime,
+                        cloudInfo?.Size,
+                        localTime,
+                        localBytes);
                     confirm.Owner = this;
                     if (confirm.ShowDialog() != true)
                         return true;

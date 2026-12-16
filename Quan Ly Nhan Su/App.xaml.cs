@@ -307,6 +307,9 @@ namespace TaxPersonnelManagement
 
 
 
+            // Không chạy ZipExtractor / app mới bằng quyền Admin để tránh lệch %AppData% (mất token Drive) và tránh Windows UIPI chặn bộ gõ UniKey/EVKey
+            AutoUpdater.RunUpdateAsAdmin = false;
+
             // Thêm ?t=... để tránh bị lưu bộ nhớ đệm (Cache) của GitHub
 
             AutoUpdater.Start($"https://raw.githubusercontent.com/htcomputercantho-afk/Quan-Ly-Nhan-Su-Thue/main/update.xml?t={System.DateTime.Now.Ticks}");

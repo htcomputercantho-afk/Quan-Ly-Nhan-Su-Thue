@@ -1,3 +1,11 @@
+## v1.7.0.12 — 2026-12-16
+- [Sửa lỗi Sau Khi Tự Động Cập Nhật (Auto-Update)]:
+    + Đặt `AutoUpdater.RunUpdateAsAdmin = false` để ứng dụng sau khi cập nhật chạy đúng quyền người dùng hiện tại: khắc phục triệt để lỗi mất kết nối Google Drive và lỗi không gõ được Tiếng Việt (UniKey/EVKey) cho tới khi thoát mở lại.
+- [Nâng cấp Đồng bộ Google Drive & Chống Ghi Đè Nhầm]:
+    + Bổ sung `LastDbPath` vào `sync_state.json` và đối chiếu thời gian/MD5 cục bộ để tách biệt trạng thái đồng bộ khi chạy nhiều thư mục app, ngăn tình trạng app CSDL trống không hiện thông báo tải về hoặc tự đẩy đè lên bản đầy đủ trên Drive lúc tắt app.
+    + Khi bấm **Đẩy lên** mà phát hiện xung đột (`Conflict` / `UnknownBaseline`), cho phép người dùng xác nhận ghi đè trực tiếp lên bản sao lưu trên Google Drive (`PushForceOverwriteAsync`) mà không cần vào Drive xóa file thủ công.
+    + Thiết kế lại hộp thoại xác nhận đồng bộ Google Drive (`DriveSyncConfirmDialog`) trực quan với 2 thẻ so sánh dung lượng & thời gian cạnh nhau, tự động cảnh báo khi file trên Drive nhỏ hơn nhiều và đặt nút an toàn làm mặc định để tránh bấm nhầm.
+
 ## v1.7.0.11 — 2026-12-15
 - [Đồng bộ Google Drive & Bảo vệ Dữ liệu Giữa Nhiều Máy]:
     + Đồng bộ hóa quá trình nạp token Google Drive khi khởi động (`SemaphoreSlim`) để khắc phục tình trạng không hiện hộp thoại hỏi tải dữ liệu mới khi mở app trên máy khác.

@@ -162,6 +162,7 @@ namespace TaxPersonnelManagement.Services
         public string? LastLocalDbMd5 { get; set; }
         public bool? HasUnpushedChanges { get; set; }
         public DateTime? LastSyncLocalTime { get; set; }
+        public string? LastDbPath { get; set; }
     }
 
     /// <summary>
@@ -641,11 +642,63 @@ namespace TaxPersonnelManagement.Services
             }
         }
 
+        /// <summary>
+        /// Dùng khi người dùng xác nhận ghi đè bản sao lưu đang có trên Google Drive bất chấp xung đột MD5/FileId.
+        /// </summary>
+        public async Task<PushResult> PushForceOverwriteAsync(CancellationToken cancellationToken = default)
+        {
+            if (_driveService == null)
+                return new PushResult { Status = PushStatus.SkippedNotConnected, Message = "Chưa kết nối Google Drive." };
+
+            SyncOperationLease? opLease = null;
+            try
+            {
+                opLease = await SyncOperationMutex.AcquireAsync(TimeSpan.FromSeconds(15), cancellationToken).ConfigureAwait(false);
+                return await PushDetailedCoreAsync(new RealDrivePushTransport(this), DB_PATH, SYNC_STATE_FILE, cancellationToken, forceOverwriteConflict: true).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return new PushResult
+                {
+                    Status = PushStatus.Cancelled,
+                    Message = "Thao tác đẩy dữ liệu lên Google Drive đã bị hủy.",
+                    StillHasUnpushedChanges = true
+                };
+            }
+            catch (TimeoutException tex)
+            {
+                return new PushResult
+                {
+                    Status = PushStatus.TimedOut,
+                    Message = $"Hết thời gian chờ khi đồng bộ Google Drive: {tex.Message}",
+                    StillHasUnpushedChanges = true
+                };
+            }
+            catch (Exception ex)
+            {
+                App.DebugLog($"PushForceOverwriteAsync error: {ex.Message}");
+                return new PushResult
+                {
+                    Status = PushStatus.Failed,
+                    Message = $"Lỗi ghi đè bản sao lưu lên Google Drive: {ex.Message}",
+                    StillHasUnpushedChanges = true
+                };
+            }
+            finally
+            {
+                if (opLease != null)
+                {
+                    await opLease.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+        }
+
         private async Task<PushResult> PushDetailedCoreAsync(
             IDrivePushTransport transport,
             string dbPath,
             string syncStatePath,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool forceOverwriteConflict = false)
         {
             string uploadTmpPath = $"{dbPath}.upload_tmp";
 
@@ -772,46 +825,64 @@ namespace TaxPersonnelManagement.Services
                         };
                     }
 
-                    // Có file trên Drive -> bắt buộc có baseline hợp lệ để tránh ghi đè âm thầm
-                    if (stateStatus != SyncStateReadStatus.Valid || existingState == null ||
-                        string.IsNullOrWhiteSpace(existingState.LastCloudFileId) ||
-                        string.IsNullOrWhiteSpace(existingState.LastCloudMd5))
+                    // Có file trên Drive -> bắt buộc có baseline hợp lệ để tránh ghi đè âm thầm (trừ khi người dùng xác nhận ghi đè)
+                    if (!forceOverwriteConflict)
                     {
-                        return new PushResult
+                        if (stateStatus != SyncStateReadStatus.Valid || existingState == null ||
+                            string.IsNullOrWhiteSpace(existingState.LastCloudFileId) ||
+                            string.IsNullOrWhiteSpace(existingState.LastCloudMd5))
                         {
-                            Status = PushStatus.UnknownBaseline,
-                            Message = "Đã có bản sao lưu trên Google Drive nhưng máy hiện tại chưa có baseline đồng bộ đáng tin cậy. Vui lòng kiểm tra/Pull trước khi Push.",
-                            CloudFileId = cloudInfo.Id,
-                            CloudMd5 = cloudInfo.Md5Checksum,
-                            LocalSnapshotMd5 = snapshotMd5,
-                            StillHasUnpushedChanges = true
-                        };
-                    }
+                            return new PushResult
+                            {
+                                Status = PushStatus.UnknownBaseline,
+                                Message = "Đã có bản sao lưu trên Google Drive nhưng máy hiện tại chưa có baseline đồng bộ đáng tin cậy. Vui lòng kiểm tra/Pull trước khi Push.",
+                                CloudFileId = cloudInfo.Id,
+                                CloudMd5 = cloudInfo.Md5Checksum,
+                                LocalSnapshotMd5 = snapshotMd5,
+                                StillHasUnpushedChanges = true
+                            };
+                        }
 
-                    if (!string.Equals(cloudInfo.Id, existingState.LastCloudFileId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return new PushResult
+                        if (!string.IsNullOrWhiteSpace(existingState.LastDbPath) &&
+                            !string.Equals(Path.GetFullPath(dbPath), Path.GetFullPath(existingState.LastDbPath), StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(cloudInfo.Md5Checksum, snapshotMd5, StringComparison.OrdinalIgnoreCase))
                         {
-                            Status = PushStatus.Conflict,
-                            Message = "Phát hiện xung đột: File ID trên Google Drive đã thay đổi so với baseline local.",
-                            CloudFileId = cloudInfo.Id,
-                            CloudMd5 = cloudInfo.Md5Checksum,
-                            LocalSnapshotMd5 = snapshotMd5,
-                            StillHasUnpushedChanges = true
-                        };
-                    }
+                            return new PushResult
+                            {
+                                Status = PushStatus.UnknownBaseline,
+                                Message = "Baseline sync_state.json thuộc thư mục ứng dụng khác và dữ liệu trên Google Drive khác với máy này. Vui lòng kiểm tra/Tải về trước khi Đẩy lên.",
+                                CloudFileId = cloudInfo.Id,
+                                CloudMd5 = cloudInfo.Md5Checksum,
+                                LocalSnapshotMd5 = snapshotMd5,
+                                StillHasUnpushedChanges = true
+                            };
+                        }
 
-                    if (!string.Equals(cloudInfo.Md5Checksum, existingState.LastCloudMd5, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return new PushResult
+                        if (!string.Equals(cloudInfo.Id, existingState.LastCloudFileId, StringComparison.OrdinalIgnoreCase))
                         {
-                            Status = PushStatus.Conflict,
-                            Message = "Phát hiện xung đột: Dữ liệu trên Google Drive đã bị thay đổi từ máy khác kể từ lần đồng bộ trước.",
-                            CloudFileId = cloudInfo.Id,
-                            CloudMd5 = cloudInfo.Md5Checksum,
-                            LocalSnapshotMd5 = snapshotMd5,
-                            StillHasUnpushedChanges = true
-                        };
+                            return new PushResult
+                            {
+                                Status = PushStatus.Conflict,
+                                Message = "Phát hiện xung đột: File ID trên Google Drive đã thay đổi so với baseline local.",
+                                CloudFileId = cloudInfo.Id,
+                                CloudMd5 = cloudInfo.Md5Checksum,
+                                LocalSnapshotMd5 = snapshotMd5,
+                                StillHasUnpushedChanges = true
+                            };
+                        }
+
+                        if (!string.Equals(cloudInfo.Md5Checksum, existingState.LastCloudMd5, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return new PushResult
+                            {
+                                Status = PushStatus.Conflict,
+                                Message = "Phát hiện xung đột: Dữ liệu trên Google Drive đã bị thay đổi từ máy khác kể từ lần đồng bộ trước.",
+                                CloudFileId = cloudInfo.Id,
+                                CloudMd5 = cloudInfo.Md5Checksum,
+                                LocalSnapshotMd5 = snapshotMd5,
+                                StillHasUnpushedChanges = true
+                            };
+                        }
                     }
 
                     // Trường hợp D: MD5 preflight khớp baseline -> cập nhật (lưu ý: SDK UpdateMediaUpload chưa hỗ trợ gửi If-Match ETag)
@@ -896,7 +967,8 @@ namespace TaxPersonnelManagement.Services
                     LastCloudMd5 = uploadedFile.Md5Checksum,
                     LastLocalDbMd5 = snapshotMd5,
                     HasUnpushedChanges = hasNewerLocalChanges,
-                    LastSyncLocalTime = DateTime.Now
+                    LastSyncLocalTime = DateTime.Now,
+                    LastDbPath = Path.GetFullPath(dbPath)
                 };
 
                 if (!TrySaveSyncState(nextState, syncStatePath))
@@ -1623,7 +1695,8 @@ namespace TaxPersonnelManagement.Services
                             LastCloudMd5 = cloudInfo.Md5Checksum ?? newDbMd5,
                             LastLocalDbMd5 = newDbMd5,
                             HasUnpushedChanges = false,
-                            LastSyncLocalTime = DateTime.Now
+                            LastSyncLocalTime = DateTime.Now,
+                            LastDbPath = Path.GetFullPath(dbPath)
                         };
 
                         if (faultHooks?.OnFailSyncStateWrite?.Invoke() == true ||
@@ -3067,6 +3140,7 @@ namespace TaxPersonnelManagement.Services
                     curState.LastCloudMd5 = cloudInfo.Md5Checksum;
                     curState.LastLocalDbMd5 = localMd5;
                     curState.LastSyncLocalTime = DateTime.Now;
+                    curState.LastDbPath = Path.GetFullPath(targetDbPath);
                     TrySaveSyncState(curState, targetSyncStatePath);
 
                     DbSyncCoordinator.ThrowIfFailClosed();
@@ -3080,6 +3154,29 @@ namespace TaxPersonnelManagement.Services
             TryReadSyncState(targetSyncStatePath, out var syncState, out _, out _);
             if (syncState?.LastCloudModifiedTime.HasValue == true)
             {
+                // Nếu sync_state.json được tạo bởi một thư mục ứng dụng khác (cùng máy Windows nhưng 2 bản app khác nhau)
+                // mà MD5 CSDL cục bộ khác với Drive -> vẫn coi là chưa đồng bộ ở bản app này
+                bool isDifferentAppFolder = !string.IsNullOrWhiteSpace(syncState.LastDbPath) &&
+                    !string.Equals(Path.GetFullPath(targetDbPath), Path.GetFullPath(syncState.LastDbPath), StringComparison.OrdinalIgnoreCase);
+
+                if (isDifferentAppFolder)
+                {
+                    reason = "sync_state.json thuộc thư mục ứng dụng khác và CSDL hiện tại chưa khớp với Google Drive";
+                    return true;
+                }
+
+                // Nếu file DB cục bộ khác baseline cũ và bản trên Drive mới hơn thời gian ghi của file DB cục bộ -> hỏi tải về
+                if (!string.IsNullOrEmpty(localMd5) &&
+                    !string.Equals(localMd5, syncState.LastLocalDbMd5, StringComparison.OrdinalIgnoreCase))
+                {
+                    DateTime? localWriteTime = File.Exists(targetDbPath) ? File.GetLastWriteTime(targetDbPath) : null;
+                    if (localWriteTime.HasValue && cloudInfo.ModifiedTime.Value > localWriteTime.Value.AddSeconds(5))
+                    {
+                        reason = "CSDL cục bộ chưa khớp baseline và bản trên Drive mới hơn file cục bộ";
+                        return true;
+                    }
+                }
+
                 // Nếu thời gian trên Drive không mới hơn mốc đã sync gần nhất trên máy này
                 // VÀ mã MD5 trên Drive trùng với bản mà máy này đã từng tải/đẩy lên
                 if (cloudInfo.ModifiedTime.Value <= syncState.LastCloudModifiedTime.Value.AddSeconds(5)
