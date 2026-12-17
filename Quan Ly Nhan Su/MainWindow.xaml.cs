@@ -563,16 +563,13 @@ namespace TaxPersonnelManagement
 
 
 
-                    // Tự động kiểm tra bản cập nhật CSDL trên Google Drive khi mở app
-                    App.TryRegisterStartupSyncTask(ct => CheckGoogleDriveStartupSyncAsync(ct));
-
-
-
-
-
-
-
-                    PrewarmViewsInBackground();
+                    // Tự động kiểm tra bản cập nhật CSDL trên Google Drive khi mở app;
+                    // chỉ prewarm các màn hình nền sau khi kiểm tra/đồng bộ lúc khởi động xong để tránh đụng DB/SaveChanges trong lúc Pull
+                    bool registered = App.TryRegisterStartupSyncTask(ct => CheckGoogleDriveStartupSyncAsync(ct));
+                    if (!registered)
+                    {
+                        PrewarmViewsInBackground();
+                    }
 
 
 
@@ -740,7 +737,11 @@ namespace TaxPersonnelManagement
                             }
                             else if (pullRes.Status != PullStatus.Cancelled)
                             {
-                                var warnWin = new WarningWindow("Không thể tải dữ liệu từ Google Drive. Vui lòng thử lại sau!", "Lỗi Đồng Bộ");
+                                string detail = string.IsNullOrWhiteSpace(pullRes.Message)
+                                    ? "Không thể tải dữ liệu từ Google Drive. Vui lòng thử lại sau!"
+                                    : pullRes.Message;
+                                App.DebugLog($"Pull on startup failed ({pullRes.Status}): {detail}");
+                                var warnWin = new WarningWindow(detail, "Lỗi Đồng Bộ");
                                 warnWin.Owner = this;
                                 warnWin.ShowDialog();
                             }
@@ -769,6 +770,19 @@ namespace TaxPersonnelManagement
             catch (Exception ex)
             {
                 App.DebugLog($"CheckGoogleDriveStartupSyncAsync error: {ex.Message}");
+            }
+            finally
+            {
+                if (!DbSyncCoordinator.IsShutdownSharedSealed && !App.IsShutdownCommitted)
+                {
+                    _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+                    {
+                        if (!DbSyncCoordinator.IsShutdownSharedSealed && !App.IsShutdownCommitted)
+                        {
+                            PrewarmViewsInBackground();
+                        }
+                    }));
+                }
             }
         }
 

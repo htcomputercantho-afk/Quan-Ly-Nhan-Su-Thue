@@ -1,3 +1,10 @@
+## v1.7.0.13 — 2026-12-17
+- [Đồng bộ Google Drive & Giao diện Thông báo]:
+    + Khắc phục lỗi `Không thể tải dữ liệu từ Google Drive` khi tải bản mới lúc khởi động: hoãn khởi tạo ngầm các màn hình nền (`PrewarmViewsInBackground`) cho tới khi tác vụ kiểm tra/tải đồng bộ lúc mở app hoàn tất, đồng thời hiển thị rõ chi tiết lỗi nếu có.
+    + Sửa lỗi cắt chữ tiêu đề trên hộp thoại `ConfirmWindow` và dùng hộp thoại so sánh trực quan `DriveSyncConfirmDialog` khi bấm **Đẩy lên** gặp xung đột trên Google Drive.
+- [Phân hệ Theo dõi Nâng lương]:
+    + Chế độ `Nâng lương trước hạn` trong hộp thoại **Nhập Số QĐ nâng lương hàng loạt** lọc bỏ thêm các trường hợp **lao động hợp đồng** (cùng với nhân sự đã kịch khung và vượt khung).
+
 ## v1.7.0.12 — 2026-12-16
 - [Sửa lỗi Sau Khi Tự Động Cập Nhật (Auto-Update)]:
     + Đặt `AutoUpdater.RunUpdateAsAdmin = false` để ứng dụng sau khi cập nhật chạy đúng quyền người dùng hiện tại: khắc phục triệt để lỗi mất kết nối Google Drive và lỗi không gõ được Tiếng Việt (UniKey/EVKey) cho tới khi thoát mở lại.

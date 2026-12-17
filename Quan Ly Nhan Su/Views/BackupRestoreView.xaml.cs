@@ -497,9 +497,16 @@ namespace TaxPersonnelManagement.Views
                     }
                     else if (pushRes.Status == PushStatus.Conflict || pushRes.Status == PushStatus.UnknownBaseline)
                     {
-                        var confirmOverwrite = new ConfirmWindow(
-                            $"{pushRes.Message}\n\n• Nếu dữ liệu trên máy này là bản chuẩn mới nhất và bạn muốn GHI ĐÈ lên Google Drive, hãy bấm Đồng ý.\n• Nếu bạn muốn lấy dữ liệu từ Drive về, hãy bấm Hủy rồi chọn nút 'Tải về'.",
-                            "Xác Nhận Ghi Đè Dữ Liệu Trên Drive");
+                        var cloudInfo = await _driveService.GetCloudFileInfoAsync();
+                        var localTime = _driveService.GetLocalDbLastWriteTime();
+                        long? localBytes = File.Exists(_dbPath) ? new FileInfo(_dbPath).Length : null;
+
+                        var confirmOverwrite = new DriveSyncConfirmDialog(
+                            DriveSyncConfirmDialog.DialogMode.UploadConflict,
+                            cloudInfo?.ModifiedTime,
+                            cloudInfo?.Size,
+                            localTime,
+                            localBytes);
                         if (Window.GetWindow(this) is Window parentConfirm) confirmOverwrite.Owner = parentConfirm;
 
                         if (confirmOverwrite.ShowDialog() == true)

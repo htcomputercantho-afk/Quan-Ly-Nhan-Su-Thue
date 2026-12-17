@@ -215,7 +215,7 @@ namespace TaxPersonnelManagement.Views
                 {
                     if (IsEarlyMode)
                     {
-                        if (p.ExceedFramePercent > 0 || IsAtMaxSalaryStep(p.CurrentSalaryStep))
+                        if (IsContractEmployee(p) || p.ExceedFramePercent > 0 || IsAtMaxSalaryStep(p.CurrentSalaryStep))
                             continue;
                         if (!p.ExpectedSalaryIncreaseDate.HasValue || p.ExpectedSalaryIncreaseDate.Value.Year != year)
                             continue;
@@ -311,6 +311,14 @@ namespace TaxPersonnelManagement.Views
             {
                 new WarningWindow($"Lỗi tải danh sách nhân sự: {ex.Message}", "Lỗi").ShowDialog();
             }
+        }
+
+        private static bool IsContractEmployee(Personnel p)
+        {
+            string dept = (p.Department ?? "").Trim();
+            string pos = (p.Position ?? "").Trim();
+            return dept.Contains("hợp đồng", StringComparison.OrdinalIgnoreCase) ||
+                   pos.Contains("hợp đồng", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsAtMaxSalaryStep(string? currentStep)
