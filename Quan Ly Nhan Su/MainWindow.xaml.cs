@@ -244,6 +244,29 @@ namespace TaxPersonnelManagement
 
 
         private RoleManagementView? _roleManagementCache;
+        private readonly List<object> _recentCachedViews = new();
+        private System.Windows.Threading.DispatcherTimer? _memoryTrimTimer;
+
+        private const int MaxCachedViewsInMemory = 3;
+
+        private void ClearCacheReference(object view)
+        {
+            if (ReferenceEquals(view, _statisticsCache)) _statisticsCache = null;
+            else if (ReferenceEquals(view, _planningCache)) _planningCache = null;
+            else if (ReferenceEquals(view, _rotationCache)) _rotationCache = null;
+            else if (ReferenceEquals(view, _dutyAssignmentCache)) _dutyAssignmentCache = null;
+            else if (ReferenceEquals(view, _dutyScheduleCache)) _dutyScheduleCache = null;
+            else if (ReferenceEquals(view, _salaryCache)) _salaryCache = null;
+            else if (ReferenceEquals(view, _annualIncomeCache)) _annualIncomeCache = null;
+            else if (ReferenceEquals(view, _leaveDetailCache)) _leaveDetailCache = null;
+            else if (ReferenceEquals(view, _positionDurationCache)) _positionDurationCache = null;
+            else if (ReferenceEquals(view, _emulationRewardCache)) _emulationRewardCache = null;
+            else if (ReferenceEquals(view, _evaluationCache)) _evaluationCache = null;
+            else if (ReferenceEquals(view, _trainingCache)) _trainingCache = null;
+            else if (ReferenceEquals(view, _userListCache)) _userListCache = null;
+            else if (ReferenceEquals(view, _backupRestoreCache)) _backupRestoreCache = null;
+            else if (ReferenceEquals(view, _roleManagementCache)) _roleManagementCache = null;
+        }
 
 
 
@@ -3117,69 +3140,44 @@ namespace TaxPersonnelManagement
 
 
             // Hiện view được chọn, ẩn toàn bộ các view khác tức thì (0ms)
-
-
-
-
-
-
-
             foreach (UIElement child in MainContentGrid.Children)
-
-
-
-
-
-
-
             {
-
-
-
-
-
-
-
                 if (child is FrameworkElement fe)
-
-
-
-
-
-
-
                 {
-
-
-
-
-
-
-
                     fe.Visibility = (fe == targetElement) ? Visibility.Visible : Visibility.Collapsed;
-
-
-
-
-
-
-
                 }
-
-
-
-
-
-
-
             }
 
+            // Giữ tối đa MaxCachedViewsInMemory màn hình phụ gần nhất trong RAM để dùng suốt ngày không bị phình bộ nhớ
+            if (!ReferenceEquals(view, _dashboardCache) && !ReferenceEquals(view, _personnelDetailCache))
+            {
+                _recentCachedViews.Remove(view);
+                _recentCachedViews.Insert(0, view);
 
+                while (_recentCachedViews.Count > MaxCachedViewsInMemory)
+                {
+                    var oldest = _recentCachedViews[^1];
+                    _recentCachedViews.RemoveAt(_recentCachedViews.Count - 1);
+                    if (!ReferenceEquals(oldest, _currentView))
+                    {
+                        RemoveViewHost(oldest);
+                        ClearCacheReference(oldest);
+                    }
+                }
+            }
 
-
-
-
-
+            if (_memoryTrimTimer == null)
+            {
+                _memoryTrimTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMinutes(15)
+                };
+                _memoryTrimTimer.Tick += (_, _) =>
+                {
+                    try { GC.Collect(2, GCCollectionMode.Optimized, blocking: false); } catch { }
+                };
+                _memoryTrimTimer.Start();
+            }
         }
 
 
@@ -4310,6 +4308,8 @@ namespace TaxPersonnelManagement
 
 
             _roleManagementCache = null;
+
+            GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
 
 
 
@@ -5777,14 +5777,9 @@ namespace TaxPersonnelManagement
 
 
         private void PrewarmViewsInBackground()
-
-
-
-
-
-
-
         {
+            // Không khởi tạo trước hàng loạt màn hình nặng lúc mở app để tránh chiếm dụng bộ nhớ ảo khi chưa dùng tới
+            /*
 
 
 
@@ -6144,6 +6139,7 @@ namespace TaxPersonnelManagement
 
 
 
+        */
         }
 
 
@@ -7514,20 +7510,16 @@ namespace TaxPersonnelManagement
 
 
         protected override void OnClosed(EventArgs e)
-
-
-
-
-
-
-
         {
-
-
-
-
-
-
+            try
+            {
+                _memoryTrimTimer?.Stop();
+                _memoryTrimTimer = null;
+                _recentCachedViews.Clear();
+                MainContentGrid?.Children.Clear();
+                Converters.Base64ToImageConverter.ClearCache();
+            }
+            catch { }
 
             base.OnClosed(e);
 

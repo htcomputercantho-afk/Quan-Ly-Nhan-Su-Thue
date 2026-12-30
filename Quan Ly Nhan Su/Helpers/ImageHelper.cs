@@ -57,7 +57,7 @@ namespace TaxPersonnelManagement.Helpers
             return bi;
         }
 
-        public static BitmapSource? LoadAndOrientImage(byte[] bytes)
+        public static BitmapSource? LoadAndOrientImage(byte[] bytes, int decodePixelWidth = 0)
         {
             if (bytes == null || bytes.Length == 0)
                 return null;
@@ -82,9 +82,14 @@ namespace TaxPersonnelManagement.Helpers
                 // Ignore metadata errors
             }
 
+            using var ms = new MemoryStream(bytes);
             var bi = new BitmapImage();
             bi.BeginInit();
-            bi.StreamSource = new MemoryStream(bytes);
+            if (decodePixelWidth > 0)
+            {
+                bi.DecodePixelWidth = decodePixelWidth;
+            }
+            bi.StreamSource = ms;
             bi.CacheOption = BitmapCacheOption.OnLoad;
             bi.EndInit();
 

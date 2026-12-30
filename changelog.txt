@@ -1,3 +1,9 @@
+## v1.7.0.14 — 2026-12-30
+- [Tối ưu Bộ nhớ & Chống Giật Lag Khi Chạy Liên Tục]:
+    + Tối ưu giải mã ảnh đại diện (`ImageHelper`, `Base64ToImageConverter`): đóng `MemoryStream` ngay sau khi nạp, thu nhỏ kích thước giải mã avatar (`DecodePixelWidth = 120`) và dùng cache LRU giới hạn 200 ảnh để không còn phình bộ nhớ ảo (20 GB / Event ID 2004) khi sử dụng lâu.
+    + Tắt khởi tạo sẵn hàng loạt màn hình nặng ở nền khi mở app; chỉ giữ tối đa 3 màn hình phụ gần nhất trong RAM (tự động giải phóng các màn hình cũ khi chuyển sang mục khác).
+    + Bổ sung cơ chế tự động dọn bộ nhớ nhẹ định kỳ mỗi 15 phút (`GCCollectionMode.Optimized`) giúp app chạy ổn định cả ngày không bị đơ lag.
+
 ## v1.7.0.13 — 2026-12-17
 - [Đồng bộ Google Drive & Giao diện Thông báo]:
     + Khắc phục lỗi `Không thể tải dữ liệu từ Google Drive` khi tải bản mới lúc khởi động: hoãn khởi tạo ngầm các màn hình nền (`PrewarmViewsInBackground`) cho tới khi tác vụ kiểm tra/tải đồng bộ lúc mở app hoàn tất, đồng thời hiển thị rõ chi tiết lỗi nếu có.
