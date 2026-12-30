@@ -1,3 +1,7 @@
+## v1.7.0.15 — 2026-12-30
+- [Sửa lỗi Hiển thị Chữ Trong Hộp Thoại Nhập Hàng Loạt & Import Thu Nhập]:
+    + Bổ sung màu chữ tối (`#1E293B`), màu con trỏ, nền trắng và màu gợi ý (`HintAssist.Foreground`) rõ nét cho các ô nhập liệu và danh sách chọn (`Tháng`, `Năm`, `Số tiền thưởng`, `Nội dung thưởng`, `Phòng ban`, `Tìm tên`, `Ghi chú`) trong `BulkIncomeDialog`, khắc phục tình trạng nhập vào bị chữ trắng trên nền trắng không nhìn thấy.
+
 ## v1.7.0.14 — 2026-12-30
 - [Tối ưu Bộ nhớ & Chống Giật Lag Khi Chạy Liên Tục]:
     + Tối ưu giải mã ảnh đại diện (`ImageHelper`, `Base64ToImageConverter`): đóng `MemoryStream` ngay sau khi nạp, thu nhỏ kích thước giải mã avatar (`DecodePixelWidth = 120`) và dùng cache LRU giới hạn 200 ảnh để không còn phình bộ nhớ ảo (20 GB / Event ID 2004) khi sử dụng lâu.
