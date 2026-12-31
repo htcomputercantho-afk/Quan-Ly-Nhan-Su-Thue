@@ -90,6 +90,7 @@ namespace TaxPersonnelManagement.Services
         public double PageWidth { get; set; }
         public double PageHeight { get; set; }
         public List<PdfTextBlock> TextBlocks { get; set; } = new();
+        public List<double> HorizontalGridLinesY { get; set; } = new();
         public string? ErrorMessage { get; set; }
     }
 

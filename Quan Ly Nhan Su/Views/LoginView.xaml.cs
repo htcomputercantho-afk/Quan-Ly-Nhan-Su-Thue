@@ -23,6 +23,7 @@ namespace TaxPersonnelManagement.Views
         public LoginView()
         {
             InitializeComponent();
+            SourceInitialized += (_, _) => ApplyWindows11RoundedCorners();
             LoadCredentials();
             SetVersionInfo();
             UpdatePasswordPlaceholder();
@@ -38,6 +39,22 @@ namespace TaxPersonnelManagement.Views
                 if (string.IsNullOrEmpty(txtUsername.Text)) txtUsername.Focus();
                 else txtPassword.Focus();
             };
+        }
+
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll", PreserveSig = true)]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private void ApplyWindows11RoundedCorners()
+        {
+            try
+            {
+                var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                if (hwnd == IntPtr.Zero) return;
+                const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+                int preference = 2; // DWMWCP_ROUND
+                DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref preference, sizeof(int));
+            }
+            catch { }
         }
 
         private void SetVersionInfo()

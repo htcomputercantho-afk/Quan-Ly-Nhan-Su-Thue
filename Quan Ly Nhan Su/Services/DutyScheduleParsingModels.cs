@@ -91,7 +91,9 @@ namespace TaxPersonnelManagement.Services
         Position,
         Department,
         DutyContent,
-        DateColumn
+        DateColumn,
+        DutyDateColumn,
+        IgnoreColumn
     }
 
     /// <summary>Định nghĩa một cột trong bảng phân công dựa trên tọa độ X của tiêu đề.</summary>

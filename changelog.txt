@@ -1,3 +1,12 @@
+## v1.7.0.17 — 2027-01-01
+- [Nâng cấp Bộ đọc PDF Lịch Trực Cơ Quan]:
+    + Cắt chính xác từng hàng bảng PDF theo đường kẻ ngang thực tế của từng ô (`HorizontalGridLinesY`), khắc phục triệt để lỗi rớt dòng tên cán bộ hoặc gộp nhầm nhiều người vào 1 hàng.
+    + Hỗ trợ đọc đầy đủ bảng lịch trực Tết/Lễ dạng cột dọc (`Ngày trực | Họ và tên | Chức vụ | Điện thoại`) kết hợp với bảng ma trận dấu `X` trong cùng 1 file PDF, hợp nhất vào chung ma trận và phân loại đúng theo từng ngày (`Tết`, `Thứ 7`, `Ngày lễ`).
+    + Tự động khôi phục ngày Thứ 7 bị sai trong lớp text ẩn của PDF khi nằm giữa chuỗi Thứ 7 hàng tuần (ví dụ `16/01` → `12/01` → `30/01` tự chuẩn hóa về `23/01`).
+    + Rút gọn tên đợt lịch trực trích xuất từ PDF và hiển thị trên bảng danh sách cho gọn gàng, dễ đọc.
+- [Sửa lỗi Giao diện Màn hình Đăng nhập (`LoginView`)]:
+    + Khắc phục lỗi mất bo 2 góc trên của cửa sổ Đăng nhập (`GlassFrameThickness="1"` kết hợp `DWMWA_WINDOW_CORNER_PREFERENCE`).
+
 ## v1.7.0.16 — 2026-12-31
 - [Tối ưu Hiển thị Trên Laptop Màn Hình Nhỏ]:
     + Tự động co giãn tỉ lệ giao diện chính (`MainWindow`) và tự động kẹp kích thước/co tỉ lệ các hộp thoại con theo vùng làm việc thực tế (`SystemParameters.WorkArea`), khắc phục tình trạng giao diện bị phóng to, chật hoặc che mép dưới trên laptop `1366×768` hay màn `Full HD` bật Scale `125% – 150%`.

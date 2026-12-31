@@ -16,11 +16,18 @@ namespace TaxPersonnelManagement.Services
 
         public static ParsedTable? ExtractScheduleTable(PdfExtractionResult extraction, out List<string> warnings)
         {
-            warnings = new List<string>();
-            if (extraction == null || extraction.Pages.Count == 0)
-                return null;
+            var tables = ExtractScheduleTables(extraction, out warnings);
+            return tables.FirstOrDefault();
+        }
 
-            ParsedTable? combinedTable = null;
+        public static List<ParsedTable> ExtractScheduleTables(PdfExtractionResult extraction, out List<string> warnings)
+        {
+            warnings = new List<string>();
+            var tables = new List<ParsedTable>();
+            if (extraction == null || extraction.Pages.Count == 0)
+                return tables;
+
+            ParsedTable? currentSection = null;
             List<ParsedTableColumn>? lastColumns = null;
 
             foreach (var page in extraction.Pages.OrderBy(p => p.PageNumber))
@@ -28,94 +35,116 @@ namespace TaxPersonnelManagement.Services
                 if (!page.IsSuccess || page.TextBlocks.Count == 0)
                     continue;
 
-                var headerInfo = TryDetectTableHeader(page);
-                List<ParsedTableColumn> pageColumns;
-                double bodyStartY;
+                var headers = TryDetectTableHeaders(page);
 
-                if (headerInfo != null)
+                if (headers.Count > 0)
                 {
-                    pageColumns = headerInfo.Value.Columns;
-                    bodyStartY = headerInfo.Value.HeaderBottomY;
-                    lastColumns = pageColumns;
+                    for (int h = 0; h < headers.Count; h++)
+                    {
+                        var pageColumns = headers[h].Columns;
+                        double bodyStartY = headers[h].HeaderBottomY;
+                        double nextHeaderLimitY = (h + 1 < headers.Count) ? headers[h + 1].HeaderTopY - 2.0 : double.MaxValue;
+                        double bodyEndY = Math.Min(nextHeaderLimitY, DetectTableBottomY(page, bodyStartY));
+
+                        var bodyBlocks = page.TextBlocks
+                            .Where(b => b.Y > bodyStartY + 2.0 && b.Y < bodyEndY)
+                            .ToList();
+
+                        if (bodyBlocks.Count == 0)
+                            continue;
+
+                        RefineTextColumnBoundaries(pageColumns, bodyBlocks);
+                        var pageRows = ExtractRowBands(page, pageColumns, bodyBlocks, bodyStartY, bodyEndY);
+                        if (pageRows.Count == 0)
+                            continue;
+
+                        var prevDateHeaders = currentSection?.Columns
+                            .Where(c => c.Role == ParsedColumnRole.DateColumn)
+                            .Select(c => c.DateHeaderText)
+                            .ToList();
+                        var curDateHeaders = pageColumns
+                            .Where(c => c.Role == ParsedColumnRole.DateColumn)
+                            .Select(c => c.DateHeaderText)
+                            .ToList();
+
+                        bool sameTableStructure = currentSection != null
+                            && prevDateHeaders != null
+                            && curDateHeaders.Count > 0
+                            && prevDateHeaders.SequenceEqual(curDateHeaders);
+
+                        if (sameTableStructure && currentSection != null)
+                        {
+                            var firstNewRow = pageRows[0];
+                            if (IsContinuationRow(firstNewRow, pageColumns) && currentSection.Rows.Count > 0)
+                            {
+                                currentSection.Rows[^1].Blocks.AddRange(firstNewRow.Blocks);
+                                pageRows.RemoveAt(0);
+                            }
+
+                            int nextIdx = currentSection.Rows.Count + 1;
+                            foreach (var r in pageRows)
+                            {
+                                r.RowIndex = nextIdx++;
+                                currentSection.Rows.Add(r);
+                            }
+                            currentSection.EndPage = page.PageNumber;
+                            lastColumns = pageColumns;
+                        }
+                        else
+                        {
+                            currentSection = new ParsedTable
+                            {
+                                StartPage = page.PageNumber,
+                                EndPage = page.PageNumber,
+                                Columns = pageColumns,
+                                Rows = pageRows
+                            };
+                            tables.Add(currentSection);
+                            lastColumns = pageColumns;
+                        }
+                    }
                 }
-                else if (combinedTable != null && lastColumns != null && LooksLikeContinuationTablePage(page, lastColumns))
+                else if (currentSection != null && lastColumns != null && LooksLikeContinuationTablePage(page, lastColumns))
                 {
                     // Trang tiếp nối bảng không lặp lại tiêu đề
-                    pageColumns = lastColumns;
-                    bodyStartY = 0;
-                }
-                else
-                {
-                    continue;
-                }
-
-                // Lọc các block thuộc phần thân bảng trên trang này
-                double bodyEndY = DetectTableBottomY(page, bodyStartY);
-                var bodyBlocks = page.TextBlocks
-                    .Where(b => b.Y > bodyStartY + 2.0 && b.Y < bodyEndY)
-                    .ToList();
-
-                if (bodyBlocks.Count == 0)
-                    continue;
-
-                // Tinh chỉnh ranh giới cột văn bản dựa trên khoảng trống thực tế (X-gutter) của dữ liệu
-                RefineTextColumnBoundaries(pageColumns, bodyBlocks);
-
-                var pageRows = ExtractRowBands(page.PageNumber, pageColumns, bodyBlocks);
-                if (pageRows.Count == 0)
-                    continue;
-
-                if (combinedTable == null)
-                {
-                    combinedTable = new ParsedTable
-                    {
-                        StartPage = page.PageNumber,
-                        EndPage = page.PageNumber,
-                        Columns = pageColumns,
-                        Rows = pageRows
-                    };
-                }
-                else
-                {
-                    // Nếu trang mới có tiêu đề cột ngày khác hoàn toàn -> cảnh báo
-                    var prevDateHeaders = combinedTable.Columns
-                        .Where(c => c.Role == ParsedColumnRole.DateColumn)
-                        .Select(c => c.DateHeaderText)
-                        .ToList();
-                    var curDateHeaders = pageColumns
-                        .Where(c => c.Role == ParsedColumnRole.DateColumn)
-                        .Select(c => c.DateHeaderText)
+                    var pageColumns = lastColumns;
+                    double bodyStartY = 0;
+                    double bodyEndY = DetectTableBottomY(page, bodyStartY);
+                    var bodyBlocks = page.TextBlocks
+                        .Where(b => b.Y > bodyStartY + 2.0 && b.Y < bodyEndY)
                         .ToList();
 
-                    if (curDateHeaders.Count > 0 && prevDateHeaders.Count > 0 &&
-                        !prevDateHeaders.SequenceEqual(curDateHeaders))
-                    {
-                        warnings.Add($"Trang {page.PageNumber} có tiêu đề cột ngày khác với trang {combinedTable.StartPage}; kiểm tra lại khi nối bảng.");
-                    }
+                    if (bodyBlocks.Count == 0)
+                        continue;
 
-                    // Kiểm tra dòng đầu tiên của trang mới có phải phần tiếp nối của dòng cuối trang trước không
+                    RefineTextColumnBoundaries(pageColumns, bodyBlocks);
+                    var pageRows = ExtractRowBands(page, pageColumns, bodyBlocks, bodyStartY, bodyEndY);
+                    if (pageRows.Count == 0)
+                        continue;
+
                     var firstNewRow = pageRows[0];
-                    if (IsContinuationRow(firstNewRow, pageColumns) && combinedTable.Rows.Count > 0)
+                    if (IsContinuationRow(firstNewRow, pageColumns) && currentSection.Rows.Count > 0)
                     {
-                        combinedTable.Rows[^1].Blocks.AddRange(firstNewRow.Blocks);
+                        currentSection.Rows[^1].Blocks.AddRange(firstNewRow.Blocks);
                         pageRows.RemoveAt(0);
                     }
 
-                    int nextIdx = combinedTable.Rows.Count + 1;
+                    int nextIdx = currentSection.Rows.Count + 1;
                     foreach (var r in pageRows)
                     {
                         r.RowIndex = nextIdx++;
-                        combinedTable.Rows.Add(r);
+                        currentSection.Rows.Add(r);
                     }
-                    combinedTable.EndPage = page.PageNumber;
+                    currentSection.EndPage = page.PageNumber;
                 }
             }
 
-            return combinedTable;
+            return tables;
         }
 
-        private static (List<ParsedTableColumn> Columns, double HeaderBottomY)? TryDetectTableHeader(PdfPageExtractionResult page)
+        private static List<(List<ParsedTableColumn> Columns, double HeaderTopY, double HeaderBottomY)> TryDetectTableHeaders(PdfPageExtractionResult page)
         {
+            var results = new List<(List<ParsedTableColumn> Columns, double HeaderTopY, double HeaderBottomY)>();
             var lines = GroupBlocksIntoLines(page.TextBlocks);
             for (int i = 0; i < lines.Count; i++)
             {
@@ -130,10 +159,9 @@ namespace TaxPersonnelManagement.Services
                 double headerTopY = lines[i].Min(b => b.Y);
                 double headerBottomY = lines[i].Max(b => b.Y + b.Height);
 
-                // Thu thập các dòng tiêu đề liên tiếp (ví dụ: dòng 1 "Ngày trực thứ 7", dòng 2 "TT | Họ và tên | Chức vụ | Nội dung", dòng 3 "03/10 | 10/10...")
                 var headerBlocks = new List<PdfTextBlock>(lines[i]);
 
-                // Kiểm tra 1 dòng ngay phía trên (nếu có tiêu đề gộp) và 1-2 dòng ngay phía dưới (chứa cột ngày dd/MM)
+                int consumedTo = i;
                 for (int j = i + 1; j < Math.Min(lines.Count, i + 3); j++)
                 {
                     double nextY = lines[j].Min(b => b.Y);
@@ -144,17 +172,19 @@ namespace TaxPersonnelManagement.Services
                     {
                         headerBlocks.AddRange(lines[j]);
                         headerBottomY = Math.Max(headerBottomY, lines[j].Max(b => b.Y + b.Height));
+                        consumedTo = j;
                     }
                 }
 
                 var columns = BuildColumnsFromHeaderBlocks(lines[i], headerBlocks);
-                if (columns.Any(c => c.Role == ParsedColumnRole.DateColumn))
+                if (columns.Any(c => c.Role == ParsedColumnRole.DateColumn || c.Role == ParsedColumnRole.DutyDateColumn))
                 {
-                    return (columns, headerBottomY);
+                    results.Add((columns, headerTopY, headerBottomY));
+                    i = consumedTo;
                 }
             }
 
-            return null;
+            return results;
         }
 
         private static List<ParsedTableColumn> BuildColumnsFromHeaderBlocks(
@@ -218,6 +248,28 @@ namespace TaxPersonnelManagement.Services
                     Name = "Nội dung công việc",
                     Role = ParsedColumnRole.DutyContent,
                     CenterX = (dutySpan.Value.Left + dutySpan.Value.Right) / 2.0
+                });
+            }
+
+            var dutyDateColSpan = FindPhraseBounds(mainHeaderLine, new[] { "ngày trực" });
+            if (dutyDateColSpan != null)
+            {
+                anchors.Add(new ParsedTableColumn
+                {
+                    Name = "Ngày trực",
+                    Role = ParsedColumnRole.DutyDateColumn,
+                    CenterX = (dutyDateColSpan.Value.Left + dutyDateColSpan.Value.Right) / 2.0
+                });
+            }
+
+            var phoneSpan = FindPhraseBounds(mainHeaderLine, new[] { "điện thoại", "số điện thoại", "sđt", "ghi chú" });
+            if (phoneSpan != null)
+            {
+                anchors.Add(new ParsedTableColumn
+                {
+                    Name = "Điện thoại",
+                    Role = ParsedColumnRole.IgnoreColumn,
+                    CenterX = (phoneSpan.Value.Left + phoneSpan.Value.Right) / 2.0
                 });
             }
 
@@ -377,6 +429,8 @@ namespace TaxPersonnelManagement.Services
 
                 string text = string.Join(" ", line.Select(b => b.Text)).ToLowerInvariant();
                 if (text.StartsWith("công chức trực") ||
+                    text.StartsWith("trong ngày nghỉ") ||
+                    text.StartsWith("2. thực hiện") ||
                     text.Contains("làm thêm giờ theo quy định") ||
                     text.StartsWith("nơi nhận") ||
                     text.Contains("thông báo để các tổ"))
@@ -389,11 +443,65 @@ namespace TaxPersonnelManagement.Services
         }
 
         private static List<ParsedTableRow> ExtractRowBands(
-            int pageNumber,
+            PdfPageExtractionResult page,
             List<ParsedTableColumn> columns,
-            List<PdfTextBlock> bodyBlocks)
+            List<PdfTextBlock> bodyBlocks,
+            double bodyStartY,
+            double bodyEndY)
         {
+            // Ưu tiên 1: Cắt chính xác từng hàng theo đường kẻ ngang thực tế của bảng trong PDF (nếu có)
+            var gridLines = page.HorizontalGridLinesY
+                .Where(y => y >= bodyStartY - 4.0 && y <= bodyEndY + 4.0)
+                .OrderBy(y => y)
+                .ToList();
+
+            if (gridLines.Count >= 1 && gridLines[0] - bodyStartY > 8.0)
+                gridLines.Insert(0, bodyStartY);
+            double pageLimit = page.PageHeight > 0 ? page.PageHeight - 5.0 : 9000.0;
+            if (gridLines.Count >= 1 && bodyEndY < pageLimit && bodyEndY - gridLines[^1] > 8.0)
+                gridLines.Add(bodyEndY);
+
+            if (gridLines.Count >= 2)
+            {
+                var gridRows = new List<ParsedTableRow>();
+                int rIdx = 1;
+                for (int i = 0; i < gridLines.Count - 1; i++)
+                {
+                    double yTop = gridLines[i];
+                    double yBot = gridLines[i + 1];
+                    if (yBot - yTop < 6.0) continue;
+
+                    var cellBlocks = bodyBlocks
+                        .Where(b =>
+                        {
+                            double cy = b.Y + b.Height / 2.0;
+                            return cy >= yTop - 1.5 && cy < yBot + 1.5;
+                        })
+                        .ToList();
+
+                    if (cellBlocks.Count == 0) continue;
+
+                    gridRows.Add(new ParsedTableRow
+                    {
+                        PageNumber = page.PageNumber,
+                        RowIndex = rIdx++,
+                        TopY = cellBlocks.Min(b => b.Y),
+                        BottomY = cellBlocks.Max(b => b.Y + b.Height),
+                        Blocks = cellBlocks
+                    });
+                }
+
+                // Nếu cắt theo đường kẻ thu được dữ liệu hợp lệ (không bỏ sót phần lớn bodyBlocks) thì dùng luôn
+                int assignedBlockCount = gridRows.Sum(r => r.Blocks.Count);
+                if (gridRows.Count > 0 && assignedBlockCount >= bodyBlocks.Count * 0.75)
+                    return gridRows;
+            }
+
+            // Fallback (trang scan/OCR không có đường kẻ vector): gom theo dải tọa độ Y
+            int pageNumber = page.PageNumber;
             var ttCol = columns.FirstOrDefault(c => c.Role == ParsedColumnRole.TT);
+            var nameCol = columns.FirstOrDefault(c => c.Role == ParsedColumnRole.FullName);
+            var firstDateCol = columns.FirstOrDefault(c => c.Role == ParsedColumnRole.DateColumn);
 
             // Tách các block TT ra khỏi bước gom dải hàng để ô gộp TT không làm dính nhiều dòng cán bộ với nhau
             var nonTtBlocks = bodyBlocks
@@ -404,41 +512,71 @@ namespace TaxPersonnelManagement.Services
             if (nonTtBlocks.Count == 0)
                 return new List<ParsedTableRow>();
 
+            var ttBlocks = ttCol == null
+                ? new List<PdfTextBlock>()
+                : bodyBlocks.Where(b => (b.X + b.Width / 2.0) < ttCol.RightX).ToList();
+
             // Tính chiều cao chữ trung vị để xác định ngưỡng khoảng cách giữa các hàng
             var heights = nonTtBlocks.Select(b => b.Height).Where(h => h > 2.0).OrderBy(h => h).ToList();
             double medianH = heights.Count > 0 ? heights[heights.Count / 2] : 8.0;
-            double interRowGapThreshold = Math.Clamp(medianH * 1.15, 8.5, 14.0);
+            double interRowGapThreshold = Math.Clamp(medianH * 1.15, 8.0, 13.5);
 
-            var bands = new List<(double TopY, double BottomY, List<PdfTextBlock> Blocks)>();
+            var visualLines = GroupBlocksIntoLines(nonTtBlocks);
+            var bands = new List<(double TopY, double BottomY, bool HasName, bool HasMarker, List<PdfTextBlock> Blocks)>();
+            var usedTtBlocks = new HashSet<PdfTextBlock>();
 
-            foreach (var block in nonTtBlocks)
+            foreach (var line in visualLines)
             {
-                double bTop = block.Y;
-                double bBottom = block.Y + block.Height;
+                double lineTop = line.Min(b => b.Y);
+                double lineBottom = line.Max(b => b.Y + b.Height);
+                double lineCenterY = (lineTop + lineBottom) / 2.0;
+
+                bool lineHasName = nameCol != null && line.Any(b =>
+                {
+                    double cx = b.X + b.Width / 2.0;
+                    return cx >= nameCol.LeftX && cx < nameCol.RightX;
+                });
+
+                bool lineHasMarker = firstDateCol != null && line.Any(b =>
+                {
+                    double cx = b.X + b.Width / 2.0;
+                    return cx >= firstDateCol.LeftX && MarkerRegex.IsMatch(b.Text.Trim());
+                });
+
+                var alignedTt = ttBlocks.FirstOrDefault(tb =>
+                    !usedTtBlocks.Contains(tb) &&
+                    Math.Abs((tb.Y + tb.Height / 2.0) - lineCenterY) <= Math.Max(6.0, medianH * 0.8));
 
                 if (bands.Count == 0)
                 {
-                    bands.Add((bTop, bBottom, new List<PdfTextBlock> { block }));
+                    if (alignedTt != null) usedTtBlocks.Add(alignedTt);
+                    bands.Add((lineTop, lineBottom, lineHasName, lineHasMarker, new List<PdfTextBlock>(line)));
                     continue;
                 }
 
                 var last = bands[^1];
-                double verticalGap = bTop - last.BottomY;
-                if (verticalGap <= interRowGapThreshold)
+                double verticalGap = lineTop - last.BottomY;
+
+                bool startsNewPersonRow =
+                    (last.HasName && lineHasName && alignedTt != null) ||
+                    (last.HasName && last.HasMarker && lineHasName && lineHasMarker);
+
+                if (verticalGap > interRowGapThreshold || startsNewPersonRow)
                 {
-                    last.Blocks.Add(block);
-                    bands[^1] = (Math.Min(last.TopY, bTop), Math.Max(last.BottomY, bBottom), last.Blocks);
+                    if (alignedTt != null) usedTtBlocks.Add(alignedTt);
+                    bands.Add((lineTop, lineBottom, lineHasName, lineHasMarker, new List<PdfTextBlock>(line)));
                 }
                 else
                 {
-                    bands.Add((bTop, bBottom, new List<PdfTextBlock> { block }));
+                    last.Blocks.AddRange(line);
+                    bands[^1] = (
+                        Math.Min(last.TopY, lineTop),
+                        Math.Max(last.BottomY, lineBottom),
+                        last.HasName || lineHasName,
+                        last.HasMarker || lineHasMarker,
+                        last.Blocks);
                 }
             }
-
-            // Gắn lại các block TT vào dải hàng tương ứng theo tọa độ Y
-            var ttBlocks = ttCol == null
-                ? new List<PdfTextBlock>()
-                : bodyBlocks.Where(b => (b.X + b.Width / 2.0) < ttCol.RightX).ToList();
 
             var rows = new List<ParsedTableRow>();
             int rowIdx = 1;

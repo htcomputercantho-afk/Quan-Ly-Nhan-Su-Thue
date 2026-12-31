@@ -44,43 +44,154 @@ namespace TaxPersonnelManagement.Services
             result.ScheduleInfo = ParseScheduleInfo(extraction, docWarnings);
             result.Warnings.AddRange(docWarnings);
 
-            // 2. Phát hiện & trích xuất cấu trúc bảng qua các trang
-            var table = DutyScheduleTableParserService.ExtractScheduleTable(extraction, out var tableWarnings);
+            // 2. Phát hiện & trích xuất cấu trúc các bảng qua các trang (hỗ trợ nhiều bảng: vd Thứ 7 + Tết)
+            var tables = DutyScheduleTableParserService.ExtractScheduleTables(extraction, out var tableWarnings);
             result.Warnings.AddRange(tableWarnings);
 
-            if (table == null || table.Rows.Count == 0)
+            if (tables == null || tables.Count == 0 || tables.All(t => t.Rows.Count == 0))
             {
                 result.IsSuccess = false;
                 result.Warnings.Add("Không phát hiện được bảng phân công lịch trực hợp lệ trong tài liệu.");
                 return result;
             }
 
-            result.TableStartPage = table.StartPage;
-            result.TableEndPage = table.EndPage;
+            result.TableStartPage = tables.Min(t => t.StartPage);
+            result.TableEndPage = tables.Max(t => t.EndPage);
 
-            // 3. Phân tích danh sách cột ngày trực
-            var dateColumns = table.Columns
-                .Where(c => c.Role == ParsedColumnRole.DateColumn)
-                .OrderBy(c => c.DateSortOrder)
-                .ToList();
+            // 3. Phân tích từng bảng với bộ cột & ngày trực riêng, sau đó hợp nhất ngày và danh sách cán bộ
+            var sectionOutputs = new List<(List<ParsedDutyDate> Dates, List<ParsedDutyAssignment> Assignments)>();
+            string? lastGroupTt = null;
 
-            foreach (var col in dateColumns)
+            foreach (var table in tables)
             {
-                var parsedDate = BuildParsedDutyDate(col, result.ScheduleInfo);
-                result.DutyDates.Add(parsedDate);
-                if (parsedDate.NeedsReview && !string.IsNullOrWhiteSpace(parsedDate.Warning))
-                    result.UncertainItems.Add(parsedDate.Warning!);
+                if (table.Rows.Count == 0) continue;
+
+                string sectionDayType = DetectSectionDayType(extraction, table, result.ScheduleInfo.ScheduleType);
+                bool isDutyDateColumnTable = table.Columns.Any(c => c.Role == ParsedColumnRole.DutyDateColumn)
+                    && !table.Columns.Any(c => c.Role == ParsedColumnRole.DateColumn);
+
+                if (isDutyDateColumnTable)
+                {
+                    var (secDates, secAssignments) = ParseDutyDateColumnTable(table, result.ScheduleInfo, sectionDayType);
+                    sectionOutputs.Add((secDates, secAssignments));
+                    continue;
+                }
+
+                var dateColumns = table.Columns
+                    .Where(c => c.Role == ParsedColumnRole.DateColumn)
+                    .OrderBy(c => c.DateSortOrder)
+                    .ToList();
+
+                var sectionDates = new List<ParsedDutyDate>();
+                foreach (var col in dateColumns)
+                {
+                    var parsedDate = BuildParsedDutyDate(col, result.ScheduleInfo, sectionDayType);
+                    sectionDates.Add(parsedDate);
+                }
+
+                // Tự động sửa lỗi cột ngày Thứ 7 bị sai 1 chữ số trong lớp text PDF (vd: 16/01 -> 12/01 -> 30/01 thì 12/01 thực chất là 23/01)
+                RepairCorruptedSaturdaySequence(sectionDates, sectionDayType);
+
+                foreach (var parsedDate in sectionDates)
+                {
+                    if (parsedDate.NeedsReview && !string.IsNullOrWhiteSpace(parsedDate.Warning))
+                        result.UncertainItems.Add(parsedDate.Warning!);
+                }
+
+                var sectionAssignments = new List<ParsedDutyAssignment>();
+                foreach (var row in table.Rows)
+                {
+                    var assignment = ParseAssignmentRow(row, table.Columns, sectionDates, ref lastGroupTt);
+                    if (string.IsNullOrWhiteSpace(assignment.FullName) && string.IsNullOrWhiteSpace(assignment.DutyContent))
+                        continue;
+
+                    sectionAssignments.Add(assignment);
+                }
+
+                sectionOutputs.Add((sectionDates, sectionAssignments));
             }
 
-            // 4. Phân tích từng dòng cán bộ và nhận diện dấu X theo tọa độ
-            string? lastGroupTt = null;
-            foreach (var row in table.Rows)
+            // Hợp nhất toàn bộ ngày trực từ các bảng (khử trùng và sắp xếp theo ngày tăng dần)
+            var unifiedDates = new List<ParsedDutyDate>();
+            foreach (var sec in sectionOutputs)
             {
-                var assignment = ParseAssignmentRow(row, table.Columns, result.DutyDates, ref lastGroupTt);
-                if (string.IsNullOrWhiteSpace(assignment.FullName) && string.IsNullOrWhiteSpace(assignment.DutyContent))
-                    continue;
+                foreach (var d in sec.Dates)
+                {
+                    var existing = unifiedDates.FirstOrDefault(u =>
+                        (d.Date.HasValue && u.Date.HasValue && u.Date.Value.Date == d.Date.Value.Date) ||
+                        (!d.Date.HasValue && !u.Date.HasValue && string.Equals(u.HeaderText, d.HeaderText, StringComparison.OrdinalIgnoreCase)));
 
-                result.Assignments.Add(assignment);
+                    if (existing == null)
+                    {
+                        unifiedDates.Add(new ParsedDutyDate
+                        {
+                            HeaderText = d.HeaderText,
+                            Date = d.Date,
+                            DayType = d.DayType,
+                            StartTime = d.StartTime,
+                            EndTime = d.EndTime,
+                            Confidence = d.Confidence,
+                            NeedsReview = d.NeedsReview,
+                            Warning = d.Warning
+                        });
+                    }
+                    else if (existing.DayType != d.DayType && !existing.DayType.Contains(d.DayType, StringComparison.OrdinalIgnoreCase))
+                    {
+                        existing.DayType = $"{existing.DayType} & {d.DayType}";
+                    }
+                }
+            }
+
+            unifiedDates = unifiedDates
+                .OrderBy(d => d.Date ?? DateTime.MaxValue)
+                .ThenBy(d => d.HeaderText, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            for (int i = 0; i < unifiedDates.Count; i++)
+                unifiedDates[i].SortOrder = i + 1;
+
+            result.DutyDates.AddRange(unifiedDates);
+
+            // Hợp nhất các dòng phân công vào cùng ma trận ngày trực thống nhất
+            foreach (var sec in sectionOutputs)
+            {
+                foreach (var src in sec.Assignments)
+                {
+                    var normalizedName = NormalizePersonKey(src.FullName);
+                    var existing = !string.IsNullOrWhiteSpace(normalizedName)
+                        ? result.Assignments.FirstOrDefault(a => NormalizePersonKey(a.FullName) == normalizedName)
+                        : null;
+
+                    if (existing == null)
+                    {
+                        var unifiedEntries = BuildUnifiedEntries(result.DutyDates, src.Entries);
+                        src.Entries = unifiedEntries;
+                        src.AssignedDates = unifiedEntries
+                            .Where(e => e.IsAssigned && e.Date.HasValue)
+                            .Select(e => e.Date!.Value)
+                            .Distinct()
+                            .OrderBy(d => d)
+                            .ToList();
+                        src.RowIndex = result.Assignments.Count + 1;
+                        result.Assignments.Add(src);
+                    }
+                    else
+                    {
+                        MergeAssignmentIntoExisting(existing, src, result.DutyDates);
+                    }
+                }
+            }
+
+            // Cập nhật lại cảnh báo thiếu dấu X sau khi đã hợp nhất các bảng
+            foreach (var assignment in result.Assignments)
+            {
+                assignment.Warnings.RemoveAll(w => w.StartsWith("Chưa nhận diện được ngày trực (dấu X)", StringComparison.OrdinalIgnoreCase));
+                if (!assignment.Entries.Any(e => e.IsAssigned))
+                    assignment.Warnings.Add("Chưa nhận diện được ngày trực (dấu X) nào cho dòng này.");
+
+                assignment.NeedsReview = assignment.Warnings.Count > 0 || assignment.Entries.Any(e => e.NeedsReview);
+                assignment.MatchStatus = assignment.NeedsReview ? "NeedsReview" : "Unmatched";
+
                 if (assignment.NeedsReview)
                 {
                     foreach (var w in assignment.Warnings)
@@ -210,14 +321,15 @@ namespace TaxPersonnelManagement.Services
                 info.EndTime = $"{eh:00}:{em:00}";
             }
 
-            // Loại lịch trực
+            // Loại lịch trực (kiểm tra cả toàn văn bản để nhận diện lịch gộp Thứ 7 + Tết qua nhiều trang)
             string lowerP1 = page1Text.ToLowerInvariant();
+            string lowerAll = allText.ToLowerInvariant();
             string headerP1 = string.Join("\n", lowerP1.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries).Take(18));
-            bool hasTet = lowerP1.Contains("tết nguyên đán") || lowerP1.Contains("nghỉ tết") || lowerP1.Contains("trực tết") || lowerP1.Contains("tết dương lịch");
-            bool hasHoliday = lowerP1.Contains("ngày lễ") || lowerP1.Contains("nghỉ lễ");
+            bool hasTet = lowerAll.Contains("tết nguyên đán") || lowerAll.Contains("nghỉ tết") || lowerAll.Contains("trực tết") || lowerAll.Contains("tết dương lịch");
+            bool hasHoliday = lowerAll.Contains("ngày lễ") || lowerAll.Contains("nghỉ lễ");
             bool hasExplicitSat = headerP1.Contains("thứ 7") || headerP1.Contains("thứ bảy")
-                || lowerP1.Contains("trực thứ 7") || lowerP1.Contains("trực thứ bảy")
-                || lowerP1.Contains("các ngày thứ 7") || lowerP1.Contains("các ngày thứ bảy");
+                || lowerAll.Contains("trực thứ 7") || lowerAll.Contains("trực thứ bảy")
+                || lowerAll.Contains("các ngày thứ 7") || lowerAll.Contains("các ngày thứ bảy");
 
             if (hasTet && hasExplicitSat)
             {
@@ -255,7 +367,33 @@ namespace TaxPersonnelManagement.Services
                 .Select(l => l.Trim())
                 .ToList();
             int aboutIdx = lines.FindIndex(l => l.StartsWith("Về việc", StringComparison.OrdinalIgnoreCase));
-            if (aboutIdx >= 0)
+            if (info.Month.HasValue && info.Year.HasValue)
+            {
+                if (info.ScheduleType == "Thứ 7 & Tết")
+                {
+                    string tetKind = lowerAll.Contains("tết dương lịch")
+                        ? "Tết Dương lịch"
+                        : lowerAll.Contains("tết nguyên đán") ? "Tết Nguyên đán" : "Tết";
+                    info.Title = $"Lịch trực {tetKind} {info.Year} và trực Thứ 7 tháng {info.Month:00}/{info.Year}";
+                }
+                else if (info.ScheduleType == "Thứ 7 & Ngày lễ")
+                {
+                    info.Title = $"Lịch trực Ngày lễ và trực Thứ 7 tháng {info.Month:00}/{info.Year}";
+                }
+                else if (info.ScheduleType == "Tết")
+                {
+                    string tetKind = lowerAll.Contains("tết dương lịch")
+                        ? "Tết Dương lịch"
+                        : lowerAll.Contains("tết nguyên đán") ? "Tết Nguyên đán" : "Tết";
+                    info.Title = $"Lịch trực {tetKind} tháng {info.Month:00}/{info.Year}";
+                }
+                else
+                {
+                    info.Title = $"Lịch trực {info.ScheduleType} tháng {info.Month:00}/{info.Year}";
+                }
+                info.TitleConfidence = 0.95;
+            }
+            else if (aboutIdx >= 0)
             {
                 string fullAbout = lines[aboutIdx];
                 if (aboutIdx + 1 < lines.Count)
@@ -273,12 +411,7 @@ namespace TaxPersonnelManagement.Services
                     }
                 }
                 info.Title = fullAbout;
-                info.TitleConfidence = 0.95;
-            }
-            else if (info.Month.HasValue && info.Year.HasValue)
-            {
-                info.Title = $"Lịch trực {info.ScheduleType} tháng {info.Month:00}/{info.Year}";
-                info.TitleConfidence = 0.75;
+                info.TitleConfidence = 0.90;
             }
             else
             {
@@ -316,13 +449,322 @@ namespace TaxPersonnelManagement.Services
             return false;
         }
 
-        private static ParsedDutyDate BuildParsedDutyDate(ParsedTableColumn col, ParsedScheduleInfo info)
+        private static readonly Regex FullDateInTextRegex = new(@"(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?", RegexOptions.Compiled);
+
+        private static void RepairCorruptedSaturdaySequence(List<ParsedDutyDate> sectionDates, string sectionDayType)
         {
+            if (sectionDayType != "Thứ 7" || sectionDates.Count < 3)
+                return;
+
+            for (int i = 0; i < sectionDates.Count; i++)
+            {
+                var cur = sectionDates[i];
+                if (!cur.Date.HasValue || cur.Date.Value.DayOfWeek == DayOfWeek.Saturday)
+                    continue;
+
+                DateTime? candidate = null;
+                if (i > 0 && i + 1 < sectionDates.Count
+                    && sectionDates[i - 1].Date is DateTime prevD && prevD.DayOfWeek == DayOfWeek.Saturday
+                    && sectionDates[i + 1].Date is DateTime nextD && nextD.DayOfWeek == DayOfWeek.Saturday
+                    && (nextD - prevD).TotalDays == 14)
+                {
+                    candidate = prevD.AddDays(7);
+                }
+                else if (i > 0 && sectionDates[i - 1].Date is DateTime pD && pD.DayOfWeek == DayOfWeek.Saturday)
+                {
+                    var c = pD.AddDays(7);
+                    if (c.Month == pD.Month) candidate = c;
+                }
+
+                if (candidate.HasValue && candidate.Value.DayOfWeek == DayOfWeek.Saturday)
+                {
+                    cur.Date = candidate.Value;
+                    cur.HeaderText = candidate.Value.ToString("dd/MM");
+                    cur.DayType = "Thứ 7";
+                    cur.NeedsReview = false;
+                    cur.Warning = null;
+                    cur.Confidence = 0.90;
+                }
+            }
+        }
+
+        private static string ExtractColumnText(List<PdfTextBlock> rowBlocks, ParsedTableColumn? col)
+        {
+            if (col == null) return string.Empty;
+            var blocks = rowBlocks
+                .Where(b =>
+                {
+                    double cx = b.X + b.Width / 2.0;
+                    return cx >= col.LeftX && cx < col.RightX;
+                })
+                .ToList();
+            if (blocks.Count == 0) return string.Empty;
+            var lines = GroupByLine(blocks);
+            return string.Join(" ", lines.Select(l => string.Join(" ", l.Select(x => x.Text.Trim()))));
+        }
+
+        private static string NormalizeCellWhitespace(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+            return Regex.Replace(text.Trim(), @"\s+", " ");
+        }
+
+        private static (List<ParsedDutyDate> Dates, List<ParsedDutyAssignment> Assignments) ParseDutyDateColumnTable(
+            ParsedTable table,
+            ParsedScheduleInfo info,
+            string sectionDayType)
+        {
+            var dutyDateCol = table.Columns.FirstOrDefault(c => c.Role == ParsedColumnRole.DutyDateColumn);
+            var nameCol = table.Columns.FirstOrDefault(c => c.Role == ParsedColumnRole.FullName);
+            var posCol = table.Columns.FirstOrDefault(c => c.Role == ParsedColumnRole.Position);
+            var dutyCol = table.Columns.FirstOrDefault(c => c.Role == ParsedColumnRole.DutyContent);
+
+            var rowDates = new List<DateTime?>();
+            foreach (var row in table.Rows)
+            {
+                DateTime? parsed = null;
+                if (dutyDateCol != null)
+                {
+                    string dateText = ExtractColumnText(row.Blocks, dutyDateCol);
+                    var m = FullDateInTextRegex.Match(dateText);
+                    if (m.Success &&
+                        int.TryParse(m.Groups[1].Value, out int d) &&
+                        int.TryParse(m.Groups[2].Value, out int mo))
+                    {
+                        int y = info.Year ?? DateTime.Now.Year;
+                        if (m.Groups[3].Success && int.TryParse(m.Groups[3].Value, out int ey))
+                            y = ey < 100 ? 2000 + ey : ey;
+                        if (DateTime.TryParseExact($"{d:00}/{mo:00}/{y:0000}", "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+                            parsed = dt;
+                    }
+                }
+                rowDates.Add(parsed);
+            }
+
+            // Ô gộp ngày trực có thể nằm ở dòng giữa -> lan truyền ngược lên các dòng trống phía trên và xuôi xuống phía dưới
+            DateTime? firstKnown = rowDates.FirstOrDefault(x => x.HasValue);
+            DateTime? lastKnown = firstKnown;
+            for (int i = 0; i < rowDates.Count; i++)
+            {
+                if (rowDates[i].HasValue) lastKnown = rowDates[i];
+                else rowDates[i] = lastKnown;
+            }
+
+            var distinctDates = rowDates
+                .Where(x => x.HasValue)
+                .Select(x => x!.Value.Date)
+                .Distinct()
+                .OrderBy(x => x)
+                .ToList();
+
+            var sectionDates = new List<ParsedDutyDate>();
+            for (int i = 0; i < distinctDates.Count; i++)
+            {
+                var dt = distinctDates[i];
+                string dayType = string.IsNullOrWhiteSpace(sectionDayType) ? "Tết" : sectionDayType;
+                if (dayType == "Thứ 7 & Tết")
+                    dayType = dt.DayOfWeek == DayOfWeek.Saturday ? "Thứ 7" : "Tết";
+                else if (dayType == "Thứ 7 & Ngày lễ")
+                    dayType = dt.DayOfWeek == DayOfWeek.Saturday ? "Thứ 7" : "Ngày lễ";
+
+                sectionDates.Add(new ParsedDutyDate
+                {
+                    SortOrder = i + 1,
+                    HeaderText = dt.ToString("dd/MM"),
+                    Date = dt,
+                    DayType = dayType,
+                    StartTime = info.StartTime,
+                    EndTime = info.EndTime,
+                    Confidence = 0.95
+                });
+            }
+
+            var assignments = new List<ParsedDutyAssignment>();
+            for (int r = 0; r < table.Rows.Count; r++)
+            {
+                var row = table.Rows[r];
+                string fullName = NormalizeCellWhitespace(ExtractColumnText(row.Blocks, nameCol));
+                string position = NormalizeCellWhitespace(ExtractColumnText(row.Blocks, posCol));
+                string dutyContent = NormalizeCellWhitespace(ExtractColumnText(row.Blocks, dutyCol));
+
+                if (string.IsNullOrWhiteSpace(fullName))
+                    continue;
+
+                var rowDate = rowDates[r];
+                var matchedDateObj = sectionDates.FirstOrDefault(sd => rowDate.HasValue && sd.Date.HasValue && rowDate.Value.Date == sd.Date.Value.Date);
+                if (string.IsNullOrWhiteSpace(dutyContent))
+                    dutyContent = $"Trực {(matchedDateObj?.DayType ?? sectionDayType)}";
+
+                string? department = ExtractDepartmentFromPosition(position, out double deptConf);
+                var assignment = new ParsedDutyAssignment
+                {
+                    RowIndex = assignments.Count + 1,
+                    SourcePageNumber = row.PageNumber,
+                    FullName = fullName,
+                    FullNameConfidence = 0.95,
+                    Position = position,
+                    PositionConfidence = string.IsNullOrWhiteSpace(position) ? 0.5 : 0.95,
+                    Department = department,
+                    DepartmentConfidence = deptConf,
+                    DutyContent = dutyContent,
+                    DutyContentConfidence = 0.90
+                };
+
+                foreach (var sd in sectionDates)
+                {
+                    bool isMatch = rowDate.HasValue && sd.Date.HasValue && rowDate.Value.Date == sd.Date.Value.Date;
+                    assignment.Entries.Add(new ParsedDutyEntry
+                    {
+                        DutyDateSortOrder = sd.SortOrder,
+                        HeaderText = sd.HeaderText,
+                        Date = sd.Date,
+                        IsAssigned = isMatch,
+                        RawMarker = isMatch ? "x" : null,
+                        Confidence = 0.95
+                    });
+                    if (isMatch && sd.Date.HasValue)
+                        assignment.AssignedDates.Add(sd.Date.Value);
+                }
+
+                assignment.Confidence = 0.93;
+                assignment.MatchStatus = "Unmatched";
+                assignments.Add(assignment);
+            }
+
+            return (sectionDates, assignments);
+        }
+
+        private static string DetectSectionDayType(PdfExtractionResult extraction, ParsedTable table, string fallbackType)
+        {
+            var startPage = extraction.Pages.FirstOrDefault(p => p.PageNumber == table.StartPage);
+            if (startPage == null) return fallbackType;
+
+            double firstRowY = table.Rows.Count > 0 ? table.Rows.Min(r => r.TopY) : double.MaxValue;
+            string aboveText = string.Join(" ", startPage.TextBlocks
+                .Where(b => b.Y < firstRowY)
+                .OrderBy(b => b.Y)
+                .ThenBy(b => b.X)
+                .Select(b => b.Text))
+                .ToLowerInvariant();
+
+            // Lấy phần gần đầu bảng nhất (khoảng 350 ký tự cuối trước dòng dữ liệu đầu tiên)
+            if (aboveText.Length > 400)
+                aboveText = aboveText[^400..];
+
+            if (aboveText.Contains("tết nguyên đán") || aboveText.Contains("nghỉ tết") || aboveText.Contains("trực tết") || aboveText.Contains("tết dương lịch"))
+                return "Tết";
+            if (aboveText.Contains("ngày lễ") || aboveText.Contains("nghỉ lễ"))
+                return "Ngày lễ";
+            if (aboveText.Contains("thứ 7") || aboveText.Contains("thứ bảy"))
+                return "Thứ 7";
+
+            return fallbackType;
+        }
+
+        private static string NormalizePersonKey(string? fullName)
+        {
+            if (string.IsNullOrWhiteSpace(fullName)) return string.Empty;
+            return Regex.Replace(fullName.Trim().ToLowerInvariant(), @"\s+", " ");
+        }
+
+        private static List<ParsedDutyEntry> BuildUnifiedEntries(List<ParsedDutyDate> allDates, List<ParsedDutyEntry> sourceEntries)
+        {
+            var result = new List<ParsedDutyEntry>();
+            foreach (var d in allDates)
+            {
+                var matched = sourceEntries.FirstOrDefault(e =>
+                    (d.Date.HasValue && e.Date.HasValue && e.Date.Value.Date == d.Date.Value.Date) ||
+                    (!d.Date.HasValue && !e.Date.HasValue && string.Equals(e.HeaderText, d.HeaderText, StringComparison.OrdinalIgnoreCase)));
+
+                if (matched != null)
+                {
+                    result.Add(new ParsedDutyEntry
+                    {
+                        DutyDateSortOrder = d.SortOrder,
+                        HeaderText = d.HeaderText,
+                        Date = d.Date,
+                        IsAssigned = matched.IsAssigned,
+                        RawMarker = matched.RawMarker,
+                        Confidence = matched.Confidence,
+                        NeedsReview = matched.NeedsReview,
+                        Warning = matched.Warning
+                    });
+                }
+                else
+                {
+                    result.Add(new ParsedDutyEntry
+                    {
+                        DutyDateSortOrder = d.SortOrder,
+                        HeaderText = d.HeaderText,
+                        Date = d.Date,
+                        IsAssigned = false,
+                        Confidence = 1.0
+                    });
+                }
+            }
+            return result;
+        }
+
+        private static void MergeAssignmentIntoExisting(
+            ParsedDutyAssignment target,
+            ParsedDutyAssignment incoming,
+            List<ParsedDutyDate> allDates)
+        {
+            if (string.IsNullOrWhiteSpace(target.Position) && !string.IsNullOrWhiteSpace(incoming.Position))
+                target.Position = incoming.Position;
+            if (string.IsNullOrWhiteSpace(target.Department) && !string.IsNullOrWhiteSpace(incoming.Department))
+                target.Department = incoming.Department;
+
+            if (!string.IsNullOrWhiteSpace(incoming.DutyContent) &&
+                !string.Equals(target.DutyContent?.Trim(), incoming.DutyContent.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                target.DutyContent = string.IsNullOrWhiteSpace(target.DutyContent)
+                    ? incoming.DutyContent
+                    : $"{target.DutyContent}; {incoming.DutyContent}";
+            }
+
+            var incomingUnified = BuildUnifiedEntries(allDates, incoming.Entries);
+            for (int i = 0; i < target.Entries.Count && i < incomingUnified.Count; i++)
+            {
+                var cur = target.Entries[i];
+                var inc = incomingUnified[i];
+                if (!cur.IsAssigned && inc.IsAssigned)
+                {
+                    cur.IsAssigned = true;
+                    cur.RawMarker = inc.RawMarker;
+                    cur.Confidence = inc.Confidence;
+                    cur.NeedsReview = inc.NeedsReview;
+                    cur.Warning = inc.Warning;
+                }
+                else if (inc.NeedsReview && !string.IsNullOrWhiteSpace(inc.Warning))
+                {
+                    cur.NeedsReview = true;
+                    cur.Warning = string.IsNullOrWhiteSpace(cur.Warning) ? inc.Warning : $"{cur.Warning}; {inc.Warning}";
+                }
+            }
+
+            foreach (var w in incoming.Warnings)
+            {
+                if (!target.Warnings.Contains(w))
+                    target.Warnings.Add(w);
+            }
+
+            target.AssignedDates = target.Entries
+                .Where(e => e.IsAssigned && e.Date.HasValue)
+                .Select(e => e.Date!.Value)
+                .Distinct()
+                .OrderBy(d => d)
+                .ToList();
+        }
+
+        private static ParsedDutyDate BuildParsedDutyDate(ParsedTableColumn col, ParsedScheduleInfo info, string? sectionDayType = null)
+        {
+            string dayType = string.IsNullOrWhiteSpace(sectionDayType) ? info.ScheduleType : sectionDayType;
             var result = new ParsedDutyDate
             {
                 SortOrder = col.DateSortOrder,
                 HeaderText = col.DateHeaderText ?? col.Name,
-                DayType = info.ScheduleType,
+                DayType = dayType,
                 StartTime = info.StartTime,
                 EndTime = info.EndTime
             };
@@ -363,7 +805,14 @@ namespace TaxPersonnelManagement.Services
             {
                 result.Date = fullDate;
                 result.Confidence = 0.95;
-                if (info.ScheduleType == "Thứ 7" && fullDate.DayOfWeek != DayOfWeek.Saturday)
+
+                // Với lịch gộp ("Thứ 7 & Tết" / "Thứ 7 & Ngày lễ"), phân loại đúng theo từng ngày cụ thể
+                if (dayType == "Thứ 7 & Tết")
+                    result.DayType = fullDate.DayOfWeek == DayOfWeek.Saturday ? "Thứ 7" : "Tết";
+                else if (dayType == "Thứ 7 & Ngày lễ")
+                    result.DayType = fullDate.DayOfWeek == DayOfWeek.Saturday ? "Thứ 7" : "Ngày lễ";
+
+                if (result.DayType == "Thứ 7" && fullDate.DayOfWeek != DayOfWeek.Saturday)
                 {
                     result.NeedsReview = true;
                     result.Warning = $"Ngày {fullDate:dd/MM/yyyy} không rơi vào Thứ 7 ({fullDate.DayOfWeek}).";

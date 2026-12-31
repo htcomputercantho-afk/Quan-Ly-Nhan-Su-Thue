@@ -161,6 +161,7 @@ namespace TaxPersonnelManagement.Services
                         {
                             pageResult.ExtractedText = directText;
                             pageResult.TextBlocks = directBlocks;
+                            pageResult.HorizontalGridLinesY = ExtractHorizontalGridLines(page);
                             pageResult.Method = PdfReadMethod.DirectText;
                             pageResult.IsSuccess = true;
                             result.DirectTextPageCount++;
@@ -266,6 +267,97 @@ namespace TaxPersonnelManagement.Services
             {
                 ocrService?.Dispose();
             }
+        }
+
+        private static List<double> ExtractHorizontalGridLines(Page page)
+        {
+            var segments = new List<(double Y, double X1, double X2)>();
+            try
+            {
+                double minSegLen = 15.0;
+                double pageHeight = page.Height;
+
+                foreach (var path in page.Paths)
+                {
+                    var bb = path.GetBoundingRectangle();
+                    if (bb.HasValue && bb.Value.Width >= minSegLen && bb.Value.Height <= 3.0)
+                    {
+                        double centerY = pageHeight - (bb.Value.Bottom + bb.Value.Height / 2.0);
+                        segments.Add((centerY, bb.Value.Left, bb.Value.Right));
+                    }
+
+                    foreach (var subpath in path)
+                    {
+                        foreach (var cmd in subpath.Commands)
+                        {
+                            if (cmd is UglyToad.PdfPig.Core.PdfSubpath.Line lineCmd)
+                            {
+                                double dx = Math.Abs(lineCmd.From.X - lineCmd.To.X);
+                                if (Math.Abs(lineCmd.From.Y - lineCmd.To.Y) <= 1.5 && dx >= minSegLen)
+                                {
+                                    double y = pageHeight - ((lineCmd.From.Y + lineCmd.To.Y) / 2.0);
+                                    double x1 = Math.Min(lineCmd.From.X, lineCmd.To.X);
+                                    double x2 = Math.Max(lineCmd.From.X, lineCmd.To.X);
+                                    segments.Add((y, x1, x2));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            if (segments.Count == 0)
+                return new List<double>();
+
+            // Gom các đoạn kẻ ngang từng ô có cùng tọa độ Y (sai số <= 2.0pt) và kiểm tra tổng chiều ngang phủ >= 25% trang
+            segments.Sort((a, b) => a.Y.CompareTo(b.Y));
+            double minTotalSpan = page.Width * 0.25;
+            var result = new List<double>();
+
+            int i = 0;
+            while (i < segments.Count)
+            {
+                double baseY = segments[i].Y;
+                var intervals = new List<(double X1, double X2)> { (segments[i].X1, segments[i].X2) };
+                int j = i + 1;
+                while (j < segments.Count && segments[j].Y - baseY <= 2.0)
+                {
+                    intervals.Add((segments[j].X1, segments[j].X2));
+                    j++;
+                }
+
+                // Tính tổng độ dài hợp nhất các đoạn ngang trên cùng hàng Y
+                intervals.Sort((a, b) => a.X1.CompareTo(b.X1));
+                double coveredWidth = 0;
+                double curStart = intervals[0].X1;
+                double curEnd = intervals[0].X2;
+                for (int k = 1; k < intervals.Count; k++)
+                {
+                    if (intervals[k].X1 <= curEnd + 4.0)
+                    {
+                        curEnd = Math.Max(curEnd, intervals[k].X2);
+                    }
+                    else
+                    {
+                        coveredWidth += (curEnd - curStart);
+                        curStart = intervals[k].X1;
+                        curEnd = intervals[k].X2;
+                    }
+                }
+                coveredWidth += (curEnd - curStart);
+
+                if (coveredWidth >= minTotalSpan)
+                {
+                    double avgY = segments.Skip(i).Take(j - i).Average(s => s.Y);
+                    if (result.Count == 0 || avgY - result[^1] > 2.5)
+                        result.Add(avgY);
+                }
+
+                i = j;
+            }
+
+            return result;
         }
 
         /// <summary>

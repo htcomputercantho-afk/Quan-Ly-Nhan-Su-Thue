@@ -223,6 +223,23 @@ namespace TaxPersonnelManagement.Views
             }
 
             string trimmed = title.Trim();
+            if (trimmed.StartsWith("Về việc", StringComparison.OrdinalIgnoreCase) &&
+                trimmed.Length > 75 &&
+                month.HasValue && year.HasValue &&
+                !string.IsNullOrWhiteSpace(scheduleType))
+            {
+                if (scheduleType == "Thứ 7 & Tết")
+                {
+                    string lower = trimmed.ToLowerInvariant();
+                    string tetKind = lower.Contains("dương lịch") ? "Tết Dương lịch"
+                        : lower.Contains("nguyên đán") ? "Tết Nguyên đán" : "Tết";
+                    return $"Lịch trực {tetKind} {year} và trực Thứ 7 tháng {month:00}/{year}";
+                }
+                if (scheduleType == "Thứ 7 & Ngày lễ")
+                    return $"Lịch trực Ngày lễ và trực Thứ 7 tháng {month:00}/{year}";
+                return $"Lịch trực {scheduleType} tháng {month:00}/{year}";
+            }
+
             if (!string.IsNullOrWhiteSpace(scheduleType) &&
                 string.Equals(trimmed, scheduleType.Trim(), StringComparison.OrdinalIgnoreCase) &&
                 month.HasValue && year.HasValue)
