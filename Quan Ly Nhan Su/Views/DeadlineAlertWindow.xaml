@@ -70,8 +70,10 @@
             <!-- Table -->
             <Grid Grid.Row="1" Margin="22,16,22,10">
                 <Border BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Background="White" ClipToBounds="True">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="390">
-                        <DataGrid x:Name="dgDeadlines"
+                        <DataGrid x:Name="dgDeadlines" MaxHeight="390"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.CanContentScroll="False"
                                   AutoGenerateColumns="False" IsReadOnly="True"
                                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                                   HorizontalGridLinesBrush="#F1F5F9"
@@ -182,7 +184,6 @@
                                 </DataGridTemplateColumn>
                             </DataGrid.Columns>
                         </DataGrid>
-                    </ScrollViewer>
                 </Border>
             </Grid>
 

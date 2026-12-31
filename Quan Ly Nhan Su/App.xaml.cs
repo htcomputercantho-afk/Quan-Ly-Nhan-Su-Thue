@@ -229,6 +229,43 @@ namespace TaxPersonnelManagement
             }
         }
 
+        private static void OnAnyWindowLoaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Window win || win is MainWindow) return;
+
+            var workArea = SystemParameters.WorkArea;
+            if (workArea.Width <= 0 || workArea.Height <= 0) return;
+
+            double maxW = workArea.Width * 0.96;
+            double maxH = workArea.Height * 0.94;
+
+            if (win.WindowState != WindowState.Maximized)
+            {
+                win.MaxWidth = double.IsInfinity(win.MaxWidth) ? maxW : Math.Min(win.MaxWidth, maxW);
+                win.MaxHeight = double.IsInfinity(win.MaxHeight) ? maxH : Math.Min(win.MaxHeight, maxH);
+
+                double screenScale = Math.Clamp(Math.Min(workArea.Width / 1560.0, workArea.Height / 860.0), 0.78, 1.0);
+                if (screenScale < 0.98 && win.Content is FrameworkElement content && content.LayoutTransform is not System.Windows.Media.ScaleTransform)
+                {
+                    content.LayoutTransform = new System.Windows.Media.ScaleTransform(screenScale, screenScale);
+                    if (!double.IsNaN(win.Width) && win.SizeToContent != SizeToContent.Width && win.SizeToContent != SizeToContent.WidthAndHeight)
+                        win.Width = Math.Min(win.Width * screenScale, maxW);
+                    if (!double.IsNaN(win.Height) && win.SizeToContent != SizeToContent.Height && win.SizeToContent != SizeToContent.WidthAndHeight)
+                        win.Height = Math.Min(win.Height * screenScale, maxH);
+                }
+
+                if (win.ActualWidth > maxW) win.Width = maxW;
+                if (win.ActualHeight > maxH) win.Height = maxH;
+
+                if (win.Left < workArea.Left) win.Left = workArea.Left;
+                if (win.Top < workArea.Top) win.Top = workArea.Top;
+                if (win.Left + win.ActualWidth > workArea.Right)
+                    win.Left = Math.Max(workArea.Left, workArea.Right - win.ActualWidth);
+                if (win.Top + win.ActualHeight > workArea.Bottom)
+                    win.Top = Math.Max(workArea.Top, workArea.Bottom - win.ActualHeight);
+            }
+        }
+
         private async void Application_Startup(object sender, StartupEventArgs e)
         {
             if (e.Args.Length >= 1 && e.Args[0] == "--preview-update")
@@ -256,6 +293,7 @@ namespace TaxPersonnelManagement
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             this.SessionEnding += Application_SessionEnding;
             CleanupObsoleteBuildArtifacts();
+            EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler(OnAnyWindowLoaded));
 
             // Theo dõi tác vụ nạp token Google Drive khi mở app (có thể hủy an toàn khi Shutdown)
             var tokenCts = new CancellationTokenSource();

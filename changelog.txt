@@ -1,3 +1,13 @@
+## v1.7.0.16 — 2026-12-31
+- [Tối ưu Hiển thị Trên Laptop Màn Hình Nhỏ]:
+    + Tự động co giãn tỉ lệ giao diện chính (`MainWindow`) và tự động kẹp kích thước/co tỉ lệ các hộp thoại con theo vùng làm việc thực tế (`SystemParameters.WorkArea`), khắc phục tình trạng giao diện bị phóng to, chật hoặc che mép dưới trên laptop `1366×768` hay màn `Full HD` bật Scale `125% – 150%`.
+- [Sửa lỗi Hộp thoại Thông báo & Cảnh báo]:
+    + Sửa lỗi mất/cắt chữ trên hộp thoại thông báo thành công (`SuccessWindow`) và sắp xếp lại bố cục tiêu đề/nội dung khi đồng bộ Google Drive hoàn tất.
+    + Sửa lỗi không cuộn chuột được danh sách trong 2 popup **Cảnh Báo Đến Hạn Nhân Sự** (`DeadlineAlertWindow`) và **Cảnh Báo Công Chức Sắp Đi Làm Lại** (`LeaveReturnAlertWindow`).
+- [Nâng cấp Lịch Trực Cơ Quan & Theo Dõi Xếp Loại Công Chức]:
+    + Bộ lọc năm ở màn hình **Lịch trực cơ quan** và **Theo dõi xếp loại công chức** mặc định chọn **năm hiện tại** (vẫn giữ tùy chọn `Tất cả năm` khi cần).
+    + Hỗ trợ loại lịch trực gộp **`Thứ 7 & Tết`** và **`Thứ 7 & Ngày lễ`**: tự nhận diện khi nhập PDF, chọn/chỉnh sửa trong popup và lọc hiển thị đầy đủ khi lọc theo `Thứ 7`, `Tết` hoặc `Ngày lễ`.
+
 ## v1.7.0.15 — 2026-12-30
 - [Sửa lỗi Hiển thị Chữ Trong Hộp Thoại Nhập Hàng Loạt & Import Thu Nhập]:
     + Bổ sung màu chữ tối (`#1E293B`), màu con trỏ, nền trắng và màu gợi ý (`HintAssist.Foreground`) rõ nét cho các ô nhập liệu và danh sách chọn (`Tháng`, `Năm`, `Số tiền thưởng`, `Nội dung thưởng`, `Phòng ban`, `Tìm tên`, `Ghi chú`) trong `BulkIncomeDialog`, khắc phục tình trạng nhập vào bị chữ trắng trên nền trắng không nhìn thấy.

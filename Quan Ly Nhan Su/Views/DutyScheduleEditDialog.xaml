@@ -70,6 +70,8 @@
                                 <ComboBoxItem Content="Thứ 7"/>
                                 <ComboBoxItem Content="Ngày lễ"/>
                                 <ComboBoxItem Content="Tết"/>
+                                <ComboBoxItem Content="Thứ 7 &amp; Tết"/>
+                                <ComboBoxItem Content="Thứ 7 &amp; Ngày lễ"/>
                                 <ComboBoxItem Content="Khác"/>
                             </ComboBox>
                         </StackPanel>

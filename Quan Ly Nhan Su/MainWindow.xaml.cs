@@ -363,14 +363,8 @@ namespace TaxPersonnelManagement
 
 
             InitializeComponent();
-
-
-
-
-
-
-
             UpdateWindowStateUI();
+            Loaded += (_, _) => ApplyResponsiveScale(ActualWidth, ActualHeight);
 
 
 
@@ -729,8 +723,8 @@ namespace TaxPersonnelManagement
                             if (App.IsPullReadyForRestart(pullRes))
                             {
                                 var successWin = new SuccessWindow(
-                                    "Đã tải và cập nhật dữ liệu mới nhất từ Google Drive thành công!\nỨng dụng sẽ tự động khởi động lại để áp dụng dữ liệu mới.",
-                                    "Đồng Bộ Thành Công"
+                                    "Đồng Bộ Thành Công!",
+                                    "Đã tải và cập nhật dữ liệu mới nhất từ Google Drive.\nỨng dụng sẽ tự động khởi động lại để áp dụng dữ liệu mới."
                                 );
                                 successWin.Owner = this;
                                 successWin.ShowDialog();
@@ -2732,14 +2726,8 @@ namespace TaxPersonnelManagement
 
 
             InitializeComponent();
-
-
-
-
-
-
-
             UpdateWindowStateUI();
+            Loaded += (_, _) => ApplyResponsiveScale(ActualWidth, ActualHeight);
 
 
 
@@ -6898,62 +6886,35 @@ namespace TaxPersonnelManagement
 
 
 
-        private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
+        private double _currentUiScale = 1.0;
 
-
-
-
-
-
-
+        private void ApplyResponsiveScale(double windowWidth, double windowHeight)
         {
+            if (RootWindowGrid == null || windowWidth <= 0 || windowHeight <= 0) return;
 
+            // Chuẩn thiết kế ~1560x860 DIPs; trên laptop màn nhỏ (1366x768 hoặc 1920x1080 @ 125%-150%) tự thu nhỏ mượt về 0.78-0.98
+            double targetScale = Math.Min(windowWidth / 1560.0, windowHeight / 860.0);
+            targetScale = Math.Clamp(targetScale, 0.78, 1.0);
+            if (targetScale >= 0.985) targetScale = 1.0;
 
+            if (Math.Abs(targetScale - _currentUiScale) < 0.015) return;
+            _currentUiScale = targetScale;
 
+            RootWindowGrid.LayoutTransform = Math.Abs(targetScale - 1.0) < 0.001
+                ? Transform.Identity
+                : new ScaleTransform(targetScale, targetScale);
+        }
 
-
-
+        private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            ApplyResponsiveScale(e.NewSize.Width, e.NewSize.Height);
 
             if (_manualToggle) return;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            if (e.NewSize.Width < 1400 && _isSidebarExpanded)
-
-
-
-
-
-
-
+            double logicalWidth = e.NewSize.Width / _currentUiScale;
+            if (logicalWidth < 1400 && _isSidebarExpanded)
                 CollapseSidebar();
-
-
-
-
-
-
-
-            else if (e.NewSize.Width >= 1400 && !_isSidebarExpanded)
-
-
-
-
-
-
-
+            else if (logicalWidth >= 1400 && !_isSidebarExpanded)
                 ExpandSidebar();
 
 

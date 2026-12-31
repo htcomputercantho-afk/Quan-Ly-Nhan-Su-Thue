@@ -212,12 +212,29 @@ namespace TaxPersonnelManagement.Services
 
             // Loại lịch trực
             string lowerP1 = page1Text.ToLowerInvariant();
-            if (lowerP1.Contains("tết nguyên đán") || lowerP1.Contains("nghỉ tết") || lowerP1.Contains("trực tết"))
+            string headerP1 = string.Join("\n", lowerP1.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries).Take(18));
+            bool hasTet = lowerP1.Contains("tết nguyên đán") || lowerP1.Contains("nghỉ tết") || lowerP1.Contains("trực tết") || lowerP1.Contains("tết dương lịch");
+            bool hasHoliday = lowerP1.Contains("ngày lễ") || lowerP1.Contains("nghỉ lễ");
+            bool hasExplicitSat = headerP1.Contains("thứ 7") || headerP1.Contains("thứ bảy")
+                || lowerP1.Contains("trực thứ 7") || lowerP1.Contains("trực thứ bảy")
+                || lowerP1.Contains("các ngày thứ 7") || lowerP1.Contains("các ngày thứ bảy");
+
+            if (hasTet && hasExplicitSat)
+            {
+                info.ScheduleType = "Thứ 7 & Tết";
+                info.ScheduleTypeConfidence = 0.90;
+            }
+            else if (hasHoliday && hasExplicitSat)
+            {
+                info.ScheduleType = "Thứ 7 & Ngày lễ";
+                info.ScheduleTypeConfidence = 0.90;
+            }
+            else if (hasTet)
             {
                 info.ScheduleType = "Tết";
                 info.ScheduleTypeConfidence = 0.90;
             }
-            else if (lowerP1.Contains("ngày lễ") || lowerP1.Contains("nghỉ lễ"))
+            else if (hasHoliday)
             {
                 info.ScheduleType = "Ngày lễ";
                 info.ScheduleTypeConfidence = 0.90;

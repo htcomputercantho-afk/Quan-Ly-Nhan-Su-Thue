@@ -78,8 +78,10 @@
             <!-- Table Container -->
             <Grid Grid.Row="1" Margin="22,16,22,10">
                 <Border BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Background="White" ClipToBounds="True">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="350">
-                        <DataGrid x:Name="dgAlerts"
+                        <DataGrid x:Name="dgAlerts" MaxHeight="350"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.CanContentScroll="False"
                                   AutoGenerateColumns="False"
                                   IsReadOnly="True"
                                   HeadersVisibility="Column"
@@ -205,7 +207,6 @@
                                 </DataGridTemplateColumn>
                             </DataGrid.Columns>
                         </DataGrid>
-                    </ScrollViewer>
                 </Border>
             </Grid>
 

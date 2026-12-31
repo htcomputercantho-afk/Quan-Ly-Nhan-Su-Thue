@@ -172,7 +172,7 @@ namespace TaxPersonnelManagement.Views
                 years.Add(new FilterItem { Label = $"Năm {y}", Value = y });
             }
             cbYear.ItemsSource = years;
-            cbYear.SelectedIndex = 0;
+            cbYear.SelectedItem = years.FirstOrDefault(x => x.Value == currentYear) ?? years[0];
 
             // 2. Bộ lọc Xếp loại
             var ratings = new List<string>

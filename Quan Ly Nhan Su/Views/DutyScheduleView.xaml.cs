@@ -150,7 +150,7 @@ namespace TaxPersonnelManagement.Views
             for (int y = currentYear + 2; y >= 2020; y--)
                 yearItems.Add(new FilterOption { Value = y.ToString(), Label = $"Năm {y}" });
             cbFilterYear.ItemsSource = yearItems;
-            cbFilterYear.SelectedIndex = 0;
+            cbFilterYear.SelectedItem = yearItems.FirstOrDefault(x => x.Value == currentYear.ToString()) ?? yearItems[0];
 
             // Tháng
             var monthItems = new List<FilterOption> { new FilterOption { Value = "0", Label = "Tất cả tháng" } };
@@ -166,6 +166,8 @@ namespace TaxPersonnelManagement.Views
                 new FilterOption { Value = "Thứ 7", Label = "Thứ 7" },
                 new FilterOption { Value = "Ngày lễ", Label = "Ngày lễ" },
                 new FilterOption { Value = "Tết", Label = "Tết" },
+                new FilterOption { Value = "Thứ 7 & Tết", Label = "Thứ 7 & Tết" },
+                new FilterOption { Value = "Thứ 7 & Ngày lễ", Label = "Thứ 7 & Ngày lễ" },
                 new FilterOption { Value = "Khác", Label = "Khác" }
             };
             cbFilterType.ItemsSource = typeItems;
@@ -294,6 +296,8 @@ namespace TaxPersonnelManagement.Views
                     {
                         "Ngày lễ" => (Color.FromRgb(254, 242, 242), Color.FromRgb(185, 28, 28), Color.FromRgb(254, 202, 202)),
                         "Tết" => (Color.FromRgb(255, 247, 237), Color.FromRgb(194, 65, 12), Color.FromRgb(254, 215, 170)),
+                        "Thứ 7 & Tết" => (Color.FromRgb(243, 232, 255), Color.FromRgb(126, 34, 206), Color.FromRgb(216, 180, 254)),
+                        "Thứ 7 & Ngày lễ" => (Color.FromRgb(252, 231, 243), Color.FromRgb(190, 24, 93), Color.FromRgb(251, 207, 232)),
                         "Khác" => (Color.FromRgb(241, 245, 249), Color.FromRgb(71, 85, 105), Color.FromRgb(226, 232, 240)),
                         _ => (Color.FromRgb(239, 246, 255), Color.FromRgb(29, 78, 216), Color.FromRgb(191, 219, 254))
                     };

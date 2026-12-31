@@ -147,7 +147,7 @@ namespace TaxPersonnelManagement.Services
             string s = scheduleType.Trim();
             return s switch
             {
-                "Thứ 7" or "Ngày lễ" or "Tết" or "Khác" => s,
+                "Thứ 7" or "Ngày lễ" or "Tết" or "Thứ 7 & Tết" or "Thứ 7 & Ngày lễ" or "Khác" => s,
                 _ => s
             };
         }
@@ -627,7 +627,7 @@ namespace TaxPersonnelManagement.Services
                 query = query.Where(s => s.Year == year.Value);
 
             if (!string.IsNullOrWhiteSpace(scheduleType) && scheduleType != "Tất cả")
-                query = query.Where(s => s.ScheduleType == scheduleType);
+                query = query.Where(s => s.ScheduleType == scheduleType || s.ScheduleType.Contains(scheduleType));
 
             if (!string.IsNullOrWhiteSpace(status) && status != "Tất cả")
                 query = query.Where(s => s.Status == status);
@@ -889,7 +889,7 @@ namespace TaxPersonnelManagement.Services
                 query = query.Where(x => x.PersonnelId == personnelId.Value);
 
             if (!string.IsNullOrWhiteSpace(scheduleType) && scheduleType != "Tất cả")
-                query = query.Where(x => x.ScheduleType == scheduleType);
+                query = query.Where(x => x.ScheduleType == scheduleType || x.ScheduleType.Contains(scheduleType));
 
             if (!string.IsNullOrWhiteSpace(department) && department != "Tất cả bộ phận")
                 query = query.Where(x => x.Department == department);
